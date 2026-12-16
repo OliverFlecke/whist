@@ -1,6 +1,6 @@
 import { cloudflare } from "@cloudflare/vite-plugin";
 import vinext from "vinext";
-import { defineConfig } from "vite";
+import { configDefaults, defineConfig } from "vitest/config";
 
 export default defineConfig({
 	plugins: [
@@ -12,4 +12,7 @@ export default defineConfig({
 			},
 		}),
 	],
+	test: {
+		exclude: [...configDefaults.exclude, "e2e/**"],
+	},
 });

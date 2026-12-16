@@ -10,6 +10,7 @@
 		"deploy": "cf deploy",
 		"typecheck": "cf workers types && tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.engine.json",
 		"test": "vitest run",
+		"e2e": "playwright test",
 		"lint": "biome check .",
 		"fmt": "biome check --write ."
 	},
@@ -22,6 +23,7 @@
 	},
 	"devDependencies": {
 		"@cloudflare/vite-plugin": "^2.0.3",
+		"@playwright/test": "^1.66.0",
 		"@types/node": "^26.6.12",
 		"@types/react": "^19.3.4",
 		"@types/react-dom": "^19.3.0",
