@@ -1,9 +1,20 @@
 // Messages between a client and a GameRoom socket. No Cloudflare imports, so it runs under plain Vitest.
-import { type Card, RANKS, type Seat, SUITS, type View } from "../types.js";
+import {
+	type Card,
+	RANKS,
+	type Seat,
+	SUITS,
+	type Suit,
+	type View,
+} from "../types.js";
 
 export type ClientMessage =
 	| { readonly type: "join"; readonly name: string; readonly token: string }
 	| { readonly type: "play"; readonly card: Card }
+	| { readonly type: "bid"; readonly tricks: number }
+	| { readonly type: "pass" }
+	| { readonly type: "chooseTrump"; readonly suit: Suit }
+	| { readonly type: "endGame" }
 	| { readonly type: "next" }
 	| { readonly type: "leave" }
 	| { readonly type: "start" };
@@ -18,6 +29,7 @@ export type Lobby = {
 	readonly seats: readonly (LobbySeat | null)[]; // indexed by Seat
 	readonly host: Seat | null;
 	readonly started: boolean; // true once a hand has been dealt
+	readonly endable: boolean; // family rules: the game can be ended by hand with the scores as they are
 };
 
 export type ServerMessage =
@@ -42,6 +54,17 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
 		const card = parseCard(raw.card);
 		return card ? { type: "play", card } : null;
 	}
+	if (type === "bid")
+		return Number.isInteger(raw.tricks)
+			? { type: "bid", tricks: raw.tricks as number }
+			: null;
+	if (type === "chooseTrump") {
+		const suit = raw.suit;
+		return SUITS.includes(suit as Suit)
+			? { type: "chooseTrump", suit: suit as Suit }
+			: null;
+	}
+	if (type === "pass" || type === "endGame") return { type };
 	if (type === "next" || type === "leave" || type === "start") return { type };
 	return null;
 }

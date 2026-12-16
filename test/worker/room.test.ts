@@ -643,6 +643,7 @@ describe("lobbyOf", () => {
 			],
 			host: 1,
 			started: false,
+			endable: false,
 		});
 	});
 
@@ -666,6 +667,7 @@ describe("lobbyOf", () => {
 			seats: [null, null, null, null],
 			host: null,
 			started: false,
+			endable: false,
 		});
 	});
 
@@ -678,5 +680,44 @@ describe("lobbyOf", () => {
 		expect(json).not.toContain("t-ada");
 		expect(json).not.toContain("t-bot");
 		expect(json).not.toContain("token");
+	});
+});
+
+describe("family rules intents", () => {
+	// Four humans, so no bot moves between intents.
+	const familyRoom = (): Room => ({
+		...emptyRoom("family"),
+		players: fullRoom().players,
+	});
+
+	it("lets only the seat whose turn it is bid, and refuses a bad bid", () => {
+		const started = ok(
+			applyIntent(
+				familyRoom(),
+				connectionOf(0),
+				{ type: "start" },
+				seededRng(3),
+			),
+		).room;
+		const turn = must(started.game.state?.hand).turn;
+		const other = ((turn + 2) % 4) as Seat;
+		expect(
+			errorOf(
+				applyIntent(started, connectionOf(other), { type: "bid", tricks: 7 }),
+			),
+		).toContain("not seat");
+		expect(
+			errorOf(
+				applyIntent(started, connectionOf(turn), { type: "bid", tricks: 6 }),
+			),
+		).toContain("7 to 13");
+		const bid = ok(
+			applyIntent(started, connectionOf(turn), { type: "bid", tricks: 8 }),
+		).room;
+		expect(must(bid.game.state?.hand).bid).toEqual({ seat: turn, tricks: 8 });
+		// Ending the game during bidding is refused.
+		expect(
+			errorOf(applyIntent(started, connectionOf(turn), { type: "endGame" })),
+		).toContain("finish the hand first");
 	});
 });

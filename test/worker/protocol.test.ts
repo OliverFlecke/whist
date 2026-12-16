@@ -6,6 +6,32 @@ import {
 
 const card = { suit: "hearts", rank: 14 };
 
+describe("parseClientMessage: family rules", () => {
+	it("accepts bids, passes, trump choices and ending the game", () => {
+		expect(parseClientMessage({ type: "bid", tricks: 9 })).toEqual({
+			type: "bid",
+			tricks: 9,
+		});
+		expect(parseClientMessage({ type: "pass" })).toEqual({ type: "pass" });
+		expect(parseClientMessage({ type: "endGame" })).toEqual({
+			type: "endGame",
+		});
+		expect(parseClientMessage({ type: "chooseTrump", suit: "hearts" })).toEqual(
+			{
+				type: "chooseTrump",
+				suit: "hearts",
+			},
+		);
+	});
+
+	it("rejects a non-integer bid and an unknown suit", () => {
+		expect(parseClientMessage({ type: "bid", tricks: "9" })).toBeNull();
+		expect(
+			parseClientMessage({ type: "chooseTrump", suit: "stars" }),
+		).toBeNull();
+	});
+});
+
 describe("parseClientMessage", () => {
 	it.each<[string, unknown]>([
 		["join", { type: "join", name: "Ada", token: "t-ada" }],

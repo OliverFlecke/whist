@@ -23,6 +23,7 @@ const lobby = {
 	],
 	host: 0 as const,
 	started: false,
+	endable: false,
 };
 
 function run(
@@ -195,6 +196,7 @@ describe("waitingFor", () => {
 		seats,
 		host: 0,
 		started: true,
+		endable: false,
 	});
 	const ada = { name: "Ada", isBot: false, connected: false };
 

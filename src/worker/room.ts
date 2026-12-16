@@ -8,7 +8,7 @@ import {
 } from "../bots.js";
 import { dispatch, emptyGame, type Game, replay } from "../engine.js";
 import { PRESETS, resolveConfig } from "../rules.js";
-import type { Command, Event, PresetName, Seat } from "../types.js";
+import type { Command, Event, Match, PresetName, Seat } from "../types.js";
 import type { ClientMessage, Lobby } from "./protocol.js";
 
 export type Slot = {
@@ -139,6 +139,32 @@ export function applyIntent(
 						{ type: "playCard", seat, card: intent.card },
 						rng,
 					);
+		case "bid":
+			return seat === null
+				? NOT_SEATED
+				: step(
+						room,
+						connection,
+						{ type: "bid", seat, tricks: intent.tricks },
+						rng,
+					);
+		case "pass":
+			return seat === null
+				? NOT_SEATED
+				: step(room, connection, { type: "pass", seat }, rng);
+		case "chooseTrump":
+			return seat === null
+				? NOT_SEATED
+				: step(
+						room,
+						connection,
+						{ type: "chooseTrump", seat, suit: intent.suit },
+						rng,
+					);
+		case "endGame":
+			return seat === null
+				? NOT_SEATED
+				: step(room, connection, { type: "endGame" }, rng);
 		case "leave":
 			return seat === null
 				? NOT_SEATED
@@ -153,6 +179,14 @@ export function applyIntent(
 const hostOf = (room: Room): Seat | undefined =>
 	SEATS.find((s) => room.players[s]);
 
+// Family rules have no target, so the game ends by hand, but never on a tie.
+const endable = (m: Match | null): boolean =>
+	m !== null &&
+	m.hand === null &&
+	m.winner === null &&
+	m.config.target === null &&
+	m.points[0] !== m.points[1];
+
 // What every socket may see before the match starts. Names, bot flags and connection only, never tokens. connectedSeats are the seats a live socket holds.
 export function lobbyOf(room: Room, connectedSeats: ReadonlySet<Seat>): Lobby {
 	return {
@@ -164,6 +198,7 @@ export function lobbyOf(room: Room, connectedSeats: ReadonlySet<Seat>): Lobby {
 		}),
 		host: hostOf(room) ?? null,
 		started: room.game.events.some((e) => e.type === "handDealt"),
+		endable: endable(room.game.state),
 	};
 }
 

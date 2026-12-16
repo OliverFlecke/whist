@@ -11,6 +11,7 @@ import {
 import { getOrCreateToken } from "../multiplayer/token.js";
 import type { Seat } from "../types.js";
 import type { LobbySeat } from "../worker/protocol.js";
+import { Bidding } from "./Bidding.js";
 import { Button } from "./Button.js";
 import { HandEnd } from "./HandEnd.js";
 import { LiveRegion } from "./LiveRegion.js";
@@ -80,10 +81,21 @@ export function GameLobby({ code }: { code: string }) {
 					view={view}
 					onPlay={(card) => connection.send({ type: "play", card })}
 				/>
+				<Bidding
+					view={view}
+					onBid={(tricks) => connection.send({ type: "bid", tricks })}
+					onPass={() => connection.send({ type: "pass" })}
+					onTrump={(suit) => connection.send({ type: "chooseTrump", suit })}
+				/>
 				<HandEnd
 					view={view}
 					onNextHand={() => connection.send({ type: "next" })}
 					onNewGame={() => router.push("/games/new")}
+					onEndGame={
+						lobby.endable
+							? () => connection.send({ type: "endGame" })
+							: undefined
+					}
 				/>
 				<LiveRegion messages={messages} />
 				{alert}
