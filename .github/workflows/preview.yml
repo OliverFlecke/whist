@@ -1,0 +1,77 @@
+---
+name: Preview
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+  # Manual cleanup of a PR's preview, e.g. if the close-time cleanup failed.
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number whose preview should be deleted
+        type: number
+        required: true
+
+env:
+  PREVIEW_NAME: pr-${{ github.event.pull_request.number || inputs.pr }}
+
+concurrency:
+  group: >-
+    ${{ github.workflow }}-${{ github.event.pull_request.number || inputs.pr }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    # Fork PRs get no secrets, so skip them. Closed PRs go to the cleanup job.
+    if: >-
+      github.event.action != 'closed' &&
+      github.event.pull_request.head.repo.fork == false
+    permissions:
+      contents: read
+      pull-requests: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - run: pnpm install --frozen-lockfile
+      - run: >-
+          pnpm exec cf previews deploy --preview-name "$PREVIEW_NAME"
+          > preview.json
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      # One sticky comment per PR: edit the existing one on each push.
+      - name: Comment preview URL
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          url=$(jq -er '.preview_urls
+            | if type == "array" then .[0] else . end' preview.json)
+          body=$(printf '%s\n**Preview:** %s\n\nDeployed from %s' \
+            '<!-- whist-preview -->' "$url" "$GITHUB_SHA")
+          api="repos/$GITHUB_REPOSITORY/issues"
+          id=$(gh api "$api/$PR_NUMBER/comments" --paginate \
+            -q '.[] | select(.body | contains("whist-preview")) | .id' \
+            | tail -n1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "$api/comments/$id" -f body="$body" >/dev/null
+          else
+            gh api -X POST "$api/$PR_NUMBER/comments" -f body="$body" >/dev/null
+          fi
+
+  cleanup:
+    # Previews never expire by time, so delete the PR's preview on close,
+    # or when triggered manually.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.action == 'closed' &&
+      github.event.pull_request.head.repo.fork == false)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec cf previews delete "$PREVIEW_NAME" --worker whist --force
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

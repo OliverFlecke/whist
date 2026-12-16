@@ -1,0 +1,104 @@
+{
+	"$schema": "https://docs.renovatebot.com/renovate-schema.json",
+	"extends": ["config:recommended"],
+	"minimumReleaseAge": "1 day",
+	"platformAutomerge": true,
+	"platformCommit": "enabled",
+	"postUpdateOptions": ["pnpmDedupe"],
+	"prConcurrentLimit": 5,
+	"prHourlyLimit": 0,
+	"rebaseWhen": "behind-base-branch",
+	"lockFileMaintenance": {
+		"enabled": true,
+		"automerge": true
+	},
+	"packageRules": [
+		{
+			"description": "automerge everything except major once checks pass",
+			"matchUpdateTypes": ["minor", "patch", "pin", "digest"],
+			"automerge": true
+		},
+		{
+			"description": "request review on all major updates",
+			"matchUpdateTypes": ["major"],
+			"reviewers": ["OliverFlecke"]
+		},
+		{
+			"description": "group mise tool minor/patch bumps",
+			"matchManagers": ["mise"],
+			"matchUpdateTypes": ["minor", "patch"],
+			"groupName": "mise tools (non-major)"
+		},
+		{
+			"description": "group mise tool major bumps",
+			"matchManagers": ["mise"],
+			"matchUpdateTypes": ["major"],
+			"groupName": "mise tools (major)"
+		},
+		{
+			"description": "bump hk in mise.toml and hk.pkl together",
+			"matchPackageNames": ["jdx/hk", "hk"],
+			"groupName": "hk"
+		},
+		{
+			"description": "group production minor/patch updates into one PR",
+			"matchManagers": ["npm"],
+			"matchDepTypes": ["dependencies"],
+			"matchUpdateTypes": ["minor", "patch"],
+			"groupName": "production dependencies (non-major)"
+		},
+		{
+			"description": "group devDependencies minor/patch updates into one PR",
+			"matchManagers": ["npm"],
+			"matchDepTypes": ["devDependencies"],
+			"matchUpdateTypes": ["minor", "patch"],
+			"groupName": "devDependencies (non-major)"
+		},
+		{
+			"description": "npm: wait 2 days before raising non-major update PRs",
+			"matchManagers": ["npm"],
+			"matchUpdateTypes": ["patch", "minor"],
+			"minimumReleaseAge": "2 days"
+		},
+		{
+			"description": "npm: wait 7 days before raising major update PRs",
+			"matchManagers": ["npm"],
+			"matchUpdateTypes": ["major"],
+			"minimumReleaseAge": "7 days"
+		},
+		{
+			"description": "mise biome tags are prefixed with @biomejs/biome@",
+			"matchManagers": ["mise"],
+			"matchPackageNames": ["biomejs/biome"],
+			"extractVersion": "^@biomejs/biome@(?<version>.+)$"
+		},
+		{
+			"description": "bump biome in mise.toml and the biome.json schema together",
+			"matchPackageNames": ["@biomejs/biome", "biome", "biomejs/biome"],
+			"groupName": "biome"
+		}
+	],
+	"customManagers": [
+		{
+			"customType": "regex",
+			"description": "keep hk.pkl amends/import versions in sync with the hk release",
+			"managerFilePatterns": ["/(^|/)hk\\.pkl$/"],
+			"matchStrings": [
+				"download/v(?<currentValue>\\d+\\.\\d+\\.\\d+)/hk@",
+				"/hk@(?<currentValue>\\d+\\.\\d+\\.\\d+)#"
+			],
+			"depNameTemplate": "jdx/hk",
+			"datasourceTemplate": "github-releases"
+		},
+		{
+			"customType": "regex",
+			"description": "keep the biome.json $schema version in sync with biome",
+			"managerFilePatterns": ["/(^|/)biome\\.json$/"],
+			"matchStrings": [
+				"schemas/(?<currentValue>\\d+\\.\\d+\\.\\d+)/schema\\.json"
+			],
+			"depNameTemplate": "@biomejs/biome",
+			"datasourceTemplate": "npm"
+		}
+	]
+}

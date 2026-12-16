@@ -1,14 +1,34 @@
 {
-  "name": "whist",
-  "version": "0.1.0",
-  "private": true,
-  "type": "module",
-  "scripts": {
-    "build": "tsc",
-    "test": "tsc && node --test dist/test/"
-  },
-  "devDependencies": {
-    "@types/node": "^26.6.12",
-    "typescript": "^7.0.2"
-  }
+	"name": "whist",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "vite dev",
+		"build": "vite build",
+		"start": "vite preview",
+		"deploy": "cf deploy",
+		"typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.engine.json",
+		"test": "tsc -p tsconfig.engine.json && node --test dist/test/",
+		"lint": "biome check .",
+		"fmt": "biome check --write ."
+	},
+	"dependencies": {
+		"@vinext/cloudflare": "^1.5.1",
+		"react": "^19.3.1",
+		"react-dom": "^19.3.1",
+		"react-server-dom-webpack": "^19.3.1",
+		"vinext": "^1.4.9"
+	},
+	"devDependencies": {
+		"@cloudflare/vite-plugin": "^2.0.3",
+		"@types/node": "^26.6.12",
+		"@types/react": "^19.3.4",
+		"@types/react-dom": "^19.3.0",
+		"@vitejs/plugin-react": "^6.3.1",
+		"@vitejs/plugin-rsc": "^0.5.41",
+		"cf": "^1.1.0",
+		"typescript": "^7.0.2",
+		"vite": "^8.4.3"
+	}
 }

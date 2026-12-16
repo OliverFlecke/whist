@@ -55,6 +55,7 @@ A "hand" is 13 tricks. Scoring counts tricks per partnership:
 - A **Grand Slam** is all 13 tricks by one partnership. A **small slam** is 12.
 
 Honours (optional, variant-dependent): the partnership holding top honours in trump (A, K, Q, J of trump) scores a bonus.
+
 - Modern short whist: 3 honours = 2 points; all 4 = 4 points.
 - Older British short whist: 3 of the top 4 = 1 trick bonus; all 4 = 2 trick bonus.
 
@@ -67,6 +68,7 @@ A **game** is reached at a score agreed before play. Common forms:
 - **Short whist (British)**: 5 odd tricks; a **rubber** is best of three games, first pair to win two games takes it.
 
 Stakes scoring (when playing for money):
+
 - A **game** is worth 1 point.
 - **Double game**: opponents score only 1–2 tricks.
 - **Triple game**: opponents score no tricks.
