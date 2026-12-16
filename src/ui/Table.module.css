@@ -1,0 +1,46 @@
+.table {
+	display: grid;
+	grid-template-areas:
+		". top ."
+		"left center right"
+		". bottom score";
+	grid-template-columns: 1fr auto 1fr;
+	gap: 0.5rem;
+	padding: 1rem;
+	background: #14532d;
+}
+
+.top {
+	grid-area: top;
+}
+
+.left {
+	grid-area: left;
+}
+
+.right {
+	grid-area: right;
+}
+
+.bottom {
+	grid-area: bottom;
+}
+
+.score {
+	grid-area: score;
+	align-self: end;
+	justify-self: end;
+}
+
+.center {
+	grid-area: center;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.trump {
+	color: #f8fafc;
+	font-weight: 600;
+}

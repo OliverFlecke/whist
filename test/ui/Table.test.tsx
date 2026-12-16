@@ -1,0 +1,138 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { chooseCard } from "../../src/bot.js";
+import { dispatch, emptyGame, type Game, view } from "../../src/engine.js";
+import { resolveConfig } from "../../src/rules.js";
+import type { PresetName, Seat, View } from "../../src/types.js";
+import { cardName, suitGlyph } from "../../src/ui/cardText.js";
+import { Table } from "../../src/ui/Table.js";
+
+// Throws instead of asserting: keeps tests free of non-null assertions.
+function must<T>(value: T | null | undefined): T {
+	if (value === null || value === undefined)
+		throw new Error("expected a value");
+	return value;
+}
+
+const rng = () => 0.5;
+const FACE_DOWN = "Face-down card";
+
+function startedGame(preset: PresetName = "modern-short"): Game {
+	return dispatch(emptyGame, {
+		type: "startMatch",
+		config: resolveConfig(preset),
+		dealer: 0,
+	});
+}
+
+// Dealer is seat 0, so seat 1 has the first turn.
+function dealtView(seat: Seat): View {
+	const game = dispatch(startedGame(), { type: "dealHand" }, rng);
+	return view(must(game.state), seat);
+}
+
+// "long" has no honours and a target of 10, so one hand never ends the game
+// and its points stay on the table.
+function playedHandView(seat: Seat): View {
+	let game = dispatch(startedGame("long"), { type: "dealHand" }, rng);
+	while (must(game.state).hand !== null) {
+		const hand = must(must(game.state).hand);
+		const card = chooseCard(hand, hand.turn, rng);
+		game = dispatch(game, { type: "playCard", seat: hand.turn, card });
+	}
+	return view(must(game.state), seat);
+}
+
+// The markup of one seat: from its data-position attribute up to the next one.
+function seatMarkup(html: string, position: string): string {
+	const start = html.indexOf(`data-position="${position}"`);
+	if (start === -1) throw new Error(`no seat at ${position}`);
+	const next = html.indexOf("data-position=", start + 1);
+	return html.slice(start, next === -1 ? undefined : next);
+}
+
+// The score row for one side: from its data-side attribute to the end of the row.
+function sideRow(html: string, side: 0 | 1): string {
+	const start = html.indexOf(`data-side="${side}"`);
+	if (start === -1) throw new Error(`no score row for side ${side}`);
+	return html.slice(start, html.indexOf("</tr>", start));
+}
+
+function labels(markup: string): string[] {
+	return [...markup.matchAll(/aria-label="([^"]*)"/g)].map(
+		(match) => match[1] ?? "",
+	);
+}
+
+describe("Table", () => {
+	it("seats each player once, at its position from the viewer", () => {
+		const html = renderToStaticMarkup(<Table view={dealtView(0)} />);
+		expect(html.split("data-turn=").length - 1).toBe(4);
+		expect(seatMarkup(html, "bottom")).toContain(">You<");
+		expect(seatMarkup(html, "left")).toContain(">Player 2<");
+		expect(seatMarkup(html, "top")).toContain(">Player 3<");
+		expect(seatMarkup(html, "right")).toContain(">Player 4<");
+	});
+
+	it("places the seats relative to another viewer", () => {
+		const html = renderToStaticMarkup(<Table view={dealtView(2)} />);
+		// From seat 2: left is seat 3, top is seat 0, right is seat 1.
+		expect(seatMarkup(html, "bottom")).toContain(">You<");
+		expect(seatMarkup(html, "left")).toContain(">Player 4<");
+		expect(seatMarkup(html, "top")).toContain(">Player 1<");
+		expect(seatMarkup(html, "right")).toContain(">Player 2<");
+	});
+
+	it("marks the seat whose turn it is", () => {
+		const html = renderToStaticMarkup(<Table view={dealtView(0)} />);
+		expect(seatMarkup(html, "left")).toContain('data-turn="true"');
+		expect(seatMarkup(html, "bottom")).toContain('data-turn="false"');
+	});
+
+	it("uses the given names by seat", () => {
+		const html = renderToStaticMarkup(
+			<Table view={dealtView(0)} names={["Ada", "Bo", "Cy", "Di"]} />,
+		);
+		expect(seatMarkup(html, "bottom")).toContain(">Ada<");
+		expect(seatMarkup(html, "left")).toContain(">Bo<");
+		expect(seatMarkup(html, "top")).toContain(">Cy<");
+		expect(seatMarkup(html, "right")).toContain(">Di<");
+	});
+
+	it("shows the viewer's own cards by label and only backs for opponents", () => {
+		const v = dealtView(0);
+		const html = renderToStaticMarkup(<Table view={v} />);
+		expect(labels(seatMarkup(html, "bottom"))).toEqual(
+			v.you.cards.map((card) => cardName(card)),
+		);
+		for (const position of ["left", "top", "right"]) {
+			expect(labels(seatMarkup(html, position))).toEqual(
+				Array.from({ length: 13 }, () => FACE_DOWN),
+			);
+		}
+	});
+
+	it("shows the trump suit", () => {
+		const v = dealtView(0);
+		const html = renderToStaticMarkup(<Table view={v} />);
+		expect(html).toContain(
+			`Trump: ${suitGlyph(must(v.trump))} ${must(v.trump)}`,
+		);
+	});
+
+	it("shows no trump between hands", () => {
+		const v = view(must(startedGame().state), 0);
+		const html = renderToStaticMarkup(<Table view={v} />);
+		expect(html).toContain("No trump");
+	});
+
+	it("shows the points of both sides", () => {
+		const v = playedHandView(0);
+		expect(v.points[0] + v.points[1]).toBeGreaterThan(0);
+		const html = renderToStaticMarkup(<Table view={v} />);
+		expect(sideRow(html, 0)).toContain("You &amp; partner");
+		expect(sideRow(html, 0)).toContain(`<td>${v.points[0]}</td>`);
+		expect(sideRow(html, 1)).toContain("Opponents");
+		expect(sideRow(html, 1)).toContain(`<td>${v.points[1]}</td>`);
+	});
+});

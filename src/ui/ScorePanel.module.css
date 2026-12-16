@@ -1,0 +1,22 @@
+.panel {
+	border-collapse: collapse;
+	border-radius: 0.5rem;
+	background: rgb(15 23 42 / 0.7);
+	color: #f8fafc;
+}
+
+.caption {
+	padding: 0.25rem 0.5rem;
+	font-weight: 700;
+	text-align: left;
+}
+
+.panel th,
+.panel td {
+	padding: 0.25rem 0.5rem;
+	text-align: right;
+}
+
+.panel th[scope="row"] {
+	text-align: left;
+}
