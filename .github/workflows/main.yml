@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
+  lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -20,7 +20,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: hk check --all
 
-  test:
+  unit:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -29,7 +29,22 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
 
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm e2e
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report
+
   build:
+    needs: [lint, unit]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -41,7 +56,7 @@ jobs:
           path: .cloudflare/output
 
   deploy:
-    needs: [check, test, build]
+    needs: [lint, unit, e2e, build]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
@@ -54,3 +69,47 @@ jobs:
       - run: pnpm exec cf deploy --prebuilt
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+  preview:
+    # Gated on the checks, so a failing PR gets no preview.
+    # Fork PRs get no secrets, so skip them.
+    # Closed PRs go to the cleanup job in preview.yml.
+    needs: [lint, unit, e2e, build]
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.action != 'closed' &&
+      github.event.pull_request.head.repo.fork == false
+    permissions:
+      contents: read
+      pull-requests: write
+    runs-on: ubuntu-latest
+    env:
+      PREVIEW_NAME: pr-${{ github.event.pull_request.number }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - run: pnpm install --frozen-lockfile
+      - run: >-
+          pnpm exec cf previews deploy --preview-name "$PREVIEW_NAME"
+          > preview.json
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      # One sticky comment per PR: edit the existing one on each push.
+      - name: Comment preview URL
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          url=$(jq -er '.preview_urls
+            | if type == "array" then .[0] else . end' preview.json)
+          body=$(printf '%s\n**Preview:** %s\n\nDeployed from %s' \
+            '<!-- whist-preview -->' "$url" "$GITHUB_SHA")
+          api="repos/$GITHUB_REPOSITORY/issues"
+          id=$(gh api "$api/$PR_NUMBER/comments" --paginate \
+            -q '.[] | select(.body | contains("whist-preview")) | .id' \
+            | tail -n1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "$api/comments/$id" -f body="$body" >/dev/null
+          else
+            gh api -X POST "$api/$PR_NUMBER/comments" -f body="$body" >/dev/null
+          fi

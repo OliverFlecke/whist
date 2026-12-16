@@ -7,6 +7,8 @@ const baseURL = `http://localhost:${PORT}`;
 export default defineConfig({
 	testDir: "e2e",
 	retries: process.env.CI ? 2 : 0,
+	// CI keeps an HTML report for the failure artifact; local runs keep the list reporter.
+	reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
 	use: {
 		baseURL,
 		trace: "on-first-retry",
