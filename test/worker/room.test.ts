@@ -141,6 +141,16 @@ function fullRoom(): Room {
 	};
 }
 
+// One human in seat 0 (token t0), seats 1–3 empty.
+function oneHumanRoom(): Room {
+	return {
+		...emptyRoom("modern-short"),
+		players: [{ token: "t0", name: "P0", isBot: false }, null, null, null],
+	};
+}
+
+const BOT_SLOT = { token: "", name: "Bot", isBot: true };
+
 const connectionOf = (seat: Seat): Connection => ({ token: `t${seat}`, seat });
 
 // Starts the match with the host (seat 0) and returns the room with a hand dealt.
@@ -391,12 +401,96 @@ describe("applyIntent: start", () => {
 		]);
 	});
 
+	it("fills the empty seats with bots and deals a full hand", () => {
+		const started = ok(
+			applyIntent(
+				oneHumanRoom(),
+				connectionOf(0),
+				{ type: "start" },
+				seededRng(13),
+			),
+		).room;
+		expect(started.players).toEqual([
+			{ token: "t0", name: "P0", isBot: false },
+			BOT_SLOT,
+			BOT_SLOT,
+			BOT_SLOT,
+		]);
+		const hands = Object.values(must(started.game.state?.hand).hands);
+		expect(hands.map((h) => h.length)).toEqual([13, 13, 13, 13]);
+		expect(new Set(hands.flat().map((c) => `${c.suit}${c.rank}`)).size).toBe(
+			52,
+		);
+	});
+
+	it("refuses start when no human is seated", () => {
+		// Not reachable from a real socket: the host must hold a seat, and no socket holds a bot seat. A forged connection with the bot's empty token reaches the guard.
+		const bots: Room = {
+			...emptyRoom("modern-short"),
+			players: [BOT_SLOT, BOT_SLOT, BOT_SLOT, BOT_SLOT],
+		};
+		expect(
+			errorOf(applyIntent(bots, { token: "", seat: 0 }, { type: "start" })),
+		).toBe("need at least one player");
+	});
+
 	it("refuses start while a hand is in progress", () => {
 		const rng = seededRng(6);
 		const started = startedRoom(rng);
 		expect(
 			errorOf(applyIntent(started, connectionOf(0), { type: "start" }, rng)),
 		).toBe("hand already in progress");
+	});
+});
+
+describe("applyIntent: rejoin after start", () => {
+	it("gives a seated token its seat back beside the bots", () => {
+		const room: Room = {
+			...emptyRoom("modern-short"),
+			players: [
+				{ token: "t0", name: "P0", isBot: false },
+				null,
+				{ token: "t2", name: "P2", isBot: false },
+				null,
+			],
+		};
+		const started = ok(
+			applyIntent(room, connectionOf(0), { type: "start" }, seededRng(14)),
+		).room;
+		const back = ok(
+			applyIntent(started, NO_CONNECTION, {
+				type: "join",
+				name: "Cy",
+				token: "t2",
+			}),
+		);
+		expect(back.connection).toEqual({ token: "t2", seat: 2 });
+		expect(back.room.players).toEqual([
+			{ token: "t0", name: "P0", isBot: false },
+			BOT_SLOT,
+			{ token: "t2", name: "Cy", isBot: false },
+			BOT_SLOT,
+		]);
+	});
+
+	it("refuses a new token when only bot seats are left", () => {
+		const started = ok(
+			applyIntent(
+				oneHumanRoom(),
+				connectionOf(0),
+				{ type: "start" },
+				seededRng(15),
+			),
+		).room;
+		expect(
+			errorOf(
+				applyIntent(started, NO_CONNECTION, {
+					type: "join",
+					name: "Eve",
+					token: "t-eve",
+				}),
+			),
+		).toBe("room is full");
 	});
 });
 

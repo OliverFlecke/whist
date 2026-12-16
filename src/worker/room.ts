@@ -82,6 +82,9 @@ export const NO_CONNECTION: Connection = { token: null, seat: null };
 
 const SEATS: readonly Seat[] = [0, 1, 2, 3];
 
+// A bot seat has an empty token. parseClientMessage rejects empty tokens, so no socket can match a bot seat.
+const BOT: Slot = { token: "", name: "Bot", isBot: true };
+
 // A seat counts only while its slot still holds the connection's token. A seat freed by leave, or taken by someone else, is not this connection's.
 export function seatOf(room: Room, connection: Connection): Seat | null {
 	const { token, seat } = connection;
@@ -109,7 +112,7 @@ export function applyIntent(
 		case "start":
 			return seat === null || seat !== hostOf(room)
 				? { error: "only the host can start" }
-				: step(room, connection, { type: "dealHand" }, rng);
+				: startWithBots(room, connection, rng);
 		case "next":
 			return seat === null
 				? NOT_SEATED
@@ -137,6 +140,7 @@ export function applyIntent(
 const hostOf = (room: Room): Seat | undefined =>
 	SEATS.find((s) => room.players[s]);
 
+// A token keeps its seat, even after start. Otherwise it takes an empty seat. A bot seat is not empty, so a new token is refused rather than taking it.
 function join(
 	room: Room,
 	{ name, token }: Extract<ClientMessage, { type: "join" }>,
@@ -149,6 +153,18 @@ function join(
 		room: { ...room, players: withSeat(room.players, seat, slot) },
 		connection: { token, seat },
 	};
+}
+
+// Fills every empty seat with a bot, then deals. Needs at least one human seated.
+function startWithBots(
+	room: Room,
+	connection: Connection,
+	rng: () => number,
+): Outcome {
+	if (!room.players.some((p) => p !== null && !p.isBot))
+		return { error: "need at least one player" };
+	const players = room.players.map((p) => p ?? BOT);
+	return step({ ...room, players }, connection, { type: "dealHand" }, rng);
 }
 
 // The engine throws on a rejected command. Turn that into an error so the caller saves nothing.
