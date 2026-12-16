@@ -3,6 +3,7 @@ import type { Config, HonoursMode, PresetName, TrumpMode } from "./types.js";
 
 export const PRESETS: Record<PresetName, Config> = {
 	long: {
+		bidding: false,
 		target: 10,
 		honours: "none",
 		trump: "turned",
@@ -10,6 +11,7 @@ export const PRESETS: Record<PresetName, Config> = {
 		stakes: false,
 	},
 	"american-short": {
+		bidding: false,
 		target: 7,
 		honours: "none",
 		trump: "turned",
@@ -17,6 +19,7 @@ export const PRESETS: Record<PresetName, Config> = {
 		stakes: false,
 	},
 	"british-short": {
+		bidding: false,
 		target: 5,
 		honours: "british",
 		trump: "turned",
@@ -24,10 +27,20 @@ export const PRESETS: Record<PresetName, Config> = {
 		stakes: false,
 	},
 	"modern-short": {
+		bidding: false,
 		target: 5,
 		honours: "modern",
 		trump: "turned",
 		gamesToWin: 2,
+		stakes: false,
+	},
+	// Family rules: bidding, no honours, and no target. The game is ended by hand.
+	family: {
+		bidding: true,
+		target: null,
+		honours: "none",
+		trump: "turned",
+		gamesToWin: 1,
 		stakes: false,
 	},
 };
@@ -43,8 +56,10 @@ export function resolveConfig(
 }
 
 export function checkConfig(c: Config): Config {
-	if (!Number.isInteger(c.target) || c.target < 1)
-		throw new Error("target must be a positive integer");
+	if (c.target !== null && (!Number.isInteger(c.target) || c.target < 1))
+		throw new Error("target must be a positive integer or null");
+	if (typeof c.bidding !== "boolean")
+		throw new Error("bidding must be boolean");
 	if (!HONOURS.includes(c.honours))
 		throw new Error(`honours must be one of ${HONOURS.join(", ")}`);
 	if (!TRUMP.includes(c.trump))

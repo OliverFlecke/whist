@@ -21,16 +21,20 @@ export const PRESET_NAMES: readonly PresetName[] = [
 	"british-short",
 	"modern-short",
 ];
+// family is not offered yet; it joins the picker once the bidding UI is in.
 
 export const PRESET_LABELS: Record<PresetName, string> = {
 	long: "Long whist",
 	"american-short": "American short whist",
 	"british-short": "British short whist",
 	"modern-short": "Modern short whist",
+	family: "Family rules",
 };
 
 export function presetSummary(name: PresetName): string {
 	const { target, honours, gamesToWin } = PRESETS[name];
+	if (target === null)
+		return "Bid for tricks, the winner picks trump, and the game ends by hand.";
 	// The engine adds honour values to points, so only the honour-free game counts odd tricks alone.
 	const unit = honours === "none" ? "odd tricks" : "points";
 	return `First to ${target} ${unit}, ${HONOURS[honours]}, ${gamesText(gamesToWin)}.`;

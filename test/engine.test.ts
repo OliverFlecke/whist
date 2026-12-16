@@ -62,7 +62,26 @@ function playToEnd(game: Game, rng: () => number): Game {
 		if (m.winner !== null) return g;
 		const hand = m.hand;
 		if (!hand) {
-			g = dispatch(g, { type: "dealHand" }, rng);
+			// No-target games end by hand once a few hands are played and the scores differ.
+			if (
+				m.config.target === null &&
+				m.handsPlayed >= 4 &&
+				m.points[0] !== m.points[1]
+			)
+				g = dispatch(g, { type: "endGame" });
+			else g = dispatch(g, { type: "dealHand" }, rng);
+			continue;
+		}
+		// Bidding: open at the minimum, then pass. Trump: the first suit.
+		if (hand.phase === "bidding") {
+			g =
+				hand.bid === null
+					? dispatch(g, { type: "bid", seat: hand.turn, tricks: 7 })
+					: dispatch(g, { type: "pass", seat: hand.turn }, rng);
+			continue;
+		}
+		if (hand.phase === "trump") {
+			g = dispatch(g, { type: "chooseTrump", seat: hand.turn, suit: "spades" });
 			continue;
 		}
 		const card = chooseCard(hand, hand.turn, rng);
@@ -143,6 +162,9 @@ describe("tricks", () => {
 			lastTrick: null,
 			tricks: [0, 0] as const,
 			history: [],
+			phase: "play" as const,
+			bid: null,
+			passed: [],
 		};
 		const led = must(hand.trick[0]).card.suit;
 		const legal = legalPlays(hand, 2);

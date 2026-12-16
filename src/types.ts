@@ -19,10 +19,11 @@ export type Side = 0 | 1;
 export type HonoursMode = "none" | "modern" | "british";
 export type TrumpMode = "turned" | "rotate";
 export type PresetName =
-	"long" | "american-short" | "british-short" | "modern-short";
+	"long" | "american-short" | "british-short" | "modern-short" | "family";
 
 export type Config = {
-	readonly target: number; // odd tricks (plus honour points) needed per game
+	readonly target: number | null; // odd tricks (plus honour points) needed per game; null means no target, ended by hand
+	readonly bidding: boolean; // family rules: players bid for tricks, the winner picks trump, and points come from the bid
 	readonly honours: HonoursMode;
 	readonly trump: TrumpMode;
 	readonly gamesToWin: number; // games needed to win the rubber
@@ -33,11 +34,19 @@ export type Play = { readonly seat: Seat; readonly card: Card };
 export type Trick = readonly Play[];
 export type Hands = Readonly<Record<Seat, readonly Card[]>>;
 
+// A bid: the seat that made it and how many tricks it expects its side to take.
+export type Bid = { readonly seat: Seat; readonly tricks: number };
+// bidding: players bid or pass. trump: the bid winner picks the suit. play: the tricks.
+export type Phase = "bidding" | "trump" | "play";
+
 export type ActiveHand = {
 	readonly hands: Hands; // indexed by Seat, cards still held
-	readonly trump: Suit;
+	readonly trump: Suit | null; // null until the bid winner picks it
+	readonly phase: Phase;
+	readonly bid: Bid | null; // the highest bid so far; the contract once bidding is over
+	readonly passed: readonly Seat[]; // seats that have passed in bidding; they cannot re-enter
 	readonly honours: readonly [number, number]; // indexed by Side
-	readonly turn: Seat;
+	readonly turn: Seat; // whose action it is: bidder, trump chooser or card player
 	readonly trick: Trick; // plays in the current trick
 	readonly tricks: readonly [number, number]; // indexed by Side
 	readonly history: readonly Trick[]; // completed tricks this hand, with the seat that played each card
@@ -63,9 +72,17 @@ export type Event =
 			readonly config: Config;
 			readonly dealer: Seat;
 	  }
-	| { readonly type: "handDealt"; readonly hands: Hands; readonly trump: Suit }
+	| {
+			readonly type: "handDealt";
+			readonly hands: Hands;
+			readonly trump: Suit | null;
+	  }
+	| { readonly type: "bid"; readonly seat: Seat; readonly tricks: number }
+	| { readonly type: "passed"; readonly seat: Seat }
+	| { readonly type: "trumpChosen"; readonly seat: Seat; readonly suit: Suit }
 	| { readonly type: "cardPlayed"; readonly seat: Seat; readonly card: Card }
-	| { readonly type: "handScored" };
+	| { readonly type: "handScored" }
+	| { readonly type: "gameEnded"; readonly winner: Side };
 
 // Requests from the outside. decide() checks them against the state and emits events.
 export type Command =
@@ -75,13 +92,20 @@ export type Command =
 			readonly dealer?: Seat;
 	  }
 	| { readonly type: "dealHand" }
-	| { readonly type: "playCard"; readonly seat: Seat; readonly card: Card };
+	| { readonly type: "bid"; readonly seat: Seat; readonly tricks: number }
+	| { readonly type: "pass"; readonly seat: Seat }
+	| { readonly type: "chooseTrump"; readonly seat: Seat; readonly suit: Suit }
+	| { readonly type: "playCard"; readonly seat: Seat; readonly card: Card }
+	| { readonly type: "endGame" };
 
 // What one seat is allowed to see. Opponents' cards are never included.
 export type View = {
 	readonly seat: Seat;
 	readonly dealer: Seat;
 	readonly trump: Suit | null;
+	readonly phase: Phase | null; // null between hands
+	readonly bid: Bid | null;
+	readonly passed: readonly Seat[];
 	readonly turn: Seat | null;
 	readonly handsPlayed: number;
 	readonly config: Config;

@@ -221,6 +221,9 @@ function matchFrom(view: View, hands: Hands): Match {
 		hand: {
 			hands,
 			trump: view.trump as Suit,
+			phase: "play",
+			bid: null,
+			passed: [],
 			honours: [0, 0],
 			turn: view.turn as Seat,
 			trick: view.trick,

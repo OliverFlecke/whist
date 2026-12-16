@@ -11,6 +11,7 @@
 import { checkConfig } from "./rules.js";
 import type {
 	ActiveHand,
+	Bid,
 	Card,
 	Command,
 	Config,
@@ -18,6 +19,7 @@ import type {
 	Event,
 	Hands,
 	Match,
+	Phase,
 	Play,
 	Rank,
 	Seat,
@@ -46,6 +48,39 @@ const rotatedTrump = (handsPlayed: number): Suit => {
 	}
 };
 const TOP_HONOURS: readonly Rank[] = [14, 13, 12, 11];
+
+// Family rules bids: 7 is the least a player can bid, and 13 (every trick) is the most.
+export const MIN_BID = 7;
+export const MAX_BID = 13;
+
+// The next seat, clockwise, that has not passed.
+const nextActive = (from: Seat, passed: readonly Seat[]): Seat => {
+	let seat = leftOf(from);
+	while (passed.includes(seat)) seat = leftOf(seat);
+	return seat;
+};
+
+function freshHand(hands: Hands, trump: Suit | null, dealer: Seat): ActiveHand {
+	return {
+		hands,
+		trump,
+		phase: trump === null ? "bidding" : "play",
+		bid: null,
+		passed: [],
+		honours: trump === null ? [0, 0] : countHonours(hands, trump),
+		turn: leftOf(dealer),
+		trick: [],
+		tricks: [0, 0],
+		history: [],
+	};
+}
+
+const handInPhase = (match: Match | null, phase: Phase): ActiveHand => {
+	const hand = match?.hand;
+	if (!hand) throw new Error("no hand in progress");
+	if (hand.phase !== phase) throw new Error(`hand is not in ${phase}`);
+	return hand;
+};
 
 export const sideOf = (seat: Seat): Side => SIDE_OF[seat];
 export const leftOf = (seat: Seat): Seat => LEFT_OF[seat];
@@ -156,13 +191,50 @@ export function decide(
 				{
 					type: "handDealt",
 					hands: dealHands(deck, match.dealer),
-					trump: chooseTrump(deck, match.config, match.handsPlayed),
+					trump: match.config.bidding
+						? null
+						: chooseTrump(deck, match.config, match.handsPlayed),
 				},
 			];
 		}
+		case "bid": {
+			const hand = handInPhase(match, "bidding");
+			if (command.seat !== hand.turn)
+				throw new Error(`not seat ${command.seat}'s turn`);
+			if (
+				!Number.isInteger(command.tricks) ||
+				command.tricks < MIN_BID ||
+				command.tricks > MAX_BID
+			)
+				throw new Error(`a bid is ${MIN_BID} to ${MAX_BID} tricks`);
+			if (hand.bid && command.tricks <= hand.bid.tricks)
+				throw new Error(`a bid must beat ${hand.bid.tricks}`);
+			return [{ type: "bid", seat: command.seat, tricks: command.tricks }];
+		}
+		case "pass": {
+			const hand = handInPhase(match, "bidding");
+			if (command.seat !== hand.turn)
+				throw new Error(`not seat ${command.seat}'s turn`);
+			return [{ type: "passed", seat: command.seat }];
+		}
+		case "chooseTrump": {
+			const hand = handInPhase(match, "trump");
+			if (command.seat !== hand.turn)
+				throw new Error(`not seat ${command.seat}'s turn`);
+			return [{ type: "trumpChosen", seat: command.seat, suit: command.suit }];
+		}
+		case "endGame": {
+			if (!match) throw new Error("no match");
+			if (match.hand) throw new Error("finish the hand first");
+			if (match.winner !== null) throw new Error("match is over");
+			if (match.config.target !== null)
+				throw new Error("this game ends on points");
+			const [a, b] = match.points;
+			if (a === b) throw new Error("scores are tied; play another hand");
+			return [{ type: "gameEnded", winner: a > b ? 0 : 1 }];
+		}
 		case "playCard": {
-			const hand = match?.hand;
-			if (!hand) throw new Error("no hand in progress");
+			const hand = handInPhase(match, "play");
 			if (command.seat !== hand.turn)
 				throw new Error(`not seat ${command.seat}'s turn`);
 			const card = hand.hands[command.seat].find((c) =>
@@ -201,16 +273,63 @@ export function evolve(match: Match | null, event: Event): Match {
 			};
 		case "handDealt": {
 			if (!match) throw new Error("no match");
-			const hand: ActiveHand = {
-				hands: event.hands,
-				trump: event.trump,
-				honours: countHonours(event.hands, event.trump),
-				turn: leftOf(match.dealer),
-				trick: [],
-				tricks: [0, 0],
-				history: [],
+			return {
+				...match,
+				hand: freshHand(event.hands, event.trump, match.dealer),
 			};
-			return { ...match, hand };
+		}
+		case "bid": {
+			const hand = match?.hand;
+			if (!match || !hand) throw new Error("no hand in progress");
+			return {
+				...match,
+				hand: {
+					...hand,
+					bid: { seat: event.seat, tricks: event.tricks },
+					turn: nextActive(event.seat, hand.passed),
+				},
+			};
+		}
+		case "passed": {
+			const hand = match?.hand;
+			if (!match || !hand) throw new Error("no hand in progress");
+			const passed = [...hand.passed, event.seat];
+			const stillIn = SEATS.filter((s) => !passed.includes(s));
+			const winner = stillIn[0];
+			// All but one have passed: that seat wins the bid. An unbid bid is the minimum.
+			if (stillIn.length === 1 && winner !== undefined)
+				return {
+					...match,
+					hand: {
+						...hand,
+						passed,
+						bid: hand.bid ?? { seat: winner, tricks: MIN_BID },
+						phase: "trump",
+						turn: winner,
+					},
+				};
+			return {
+				...match,
+				hand: { ...hand, passed, turn: nextActive(event.seat, passed) },
+			};
+		}
+		case "trumpChosen": {
+			const hand = match?.hand;
+			if (!match || !hand) throw new Error("no hand in progress");
+			return {
+				...match,
+				hand: {
+					...hand,
+					trump: event.suit,
+					phase: "play",
+					honours: countHonours(hand.hands, event.suit),
+					turn: leftOf(match.dealer),
+				},
+			};
+		}
+		case "gameEnded": {
+			if (!match) throw new Error("no match");
+			return endGame(match, event.winner);
 		}
 		case "cardPlayed": {
 			const hand = match?.hand;
@@ -231,6 +350,7 @@ function takeTurn(
 	seat: Seat,
 	card: Card,
 ): Match {
+	if (hand.trump === null) throw new Error("trump not chosen");
 	const hands: Hands = {
 		...hand.hands,
 		[seat]: hand.hands[seat].filter((c) => !sameCard(c, card)),
@@ -261,9 +381,28 @@ function takeTurn(
 	};
 }
 
+// Family rules: the bid's points come from the bid, and the other side takes the points when the bid fails.
+function finishBid(match: Match, hand: ActiveHand, bid: Bid): Match {
+	const bidSide = sideOf(bid.seat);
+	const other: Side = bidSide === 0 ? 1 : 0;
+	const taken = hand.tricks[bidSide];
+	const bidPoints = (bid.tricks - 6) * 2; // 2 per trick above six: 7 is 2, 8 is 4
+	const points: [number, number] = [match.points[0], match.points[1]];
+	if (taken >= bid.tricks) points[bidSide] += bidPoints + (taken - bid.tricks);
+	else points[other] += bidPoints + (bid.tricks - taken);
+	return {
+		...match,
+		hand: null,
+		handsPlayed: match.handsPlayed + 1,
+		dealer: leftOf(match.dealer),
+		points,
+	};
+}
+
 // First six tricks score nothing; each trick beyond six is an odd trick.
 function finishHand(match: Match, hand: ActiveHand): Match {
 	const { config } = match;
+	if (hand.bid) return finishBid(match, hand, hand.bid);
 	const honourValue = (n: number): number => {
 		if (config.honours === "modern") return n >= 4 ? 4 : n === 3 ? 2 : 0;
 		if (config.honours === "british") return n >= 4 ? 2 : n === 3 ? 1 : 0;
@@ -281,7 +420,10 @@ function finishHand(match: Match, hand: ActiveHand): Match {
 		gameTricks: forSides((side) => match.gameTricks[side] + odd[side]),
 		points,
 	};
-	const reached = SIDES.filter((side) => points[side] >= config.target);
+	// No target: the points keep building until the game is ended by hand.
+	if (config.target === null) return scored;
+	const target = config.target;
+	const reached = SIDES.filter((side) => points[side] >= target);
 	if (reached.length === 0) return scored;
 	const best = reached.reduce((a, b) => (points[b] > points[a] ? b : a));
 	return endGame(scored, best);
@@ -308,7 +450,8 @@ function endGame(match: Match, winner: Side): Match {
 		...match,
 		gamesWon,
 		stakes,
-		points: [0, 0],
+		// A game with no target keeps its final points on the screen.
+		points: config.target === null ? match.points : [0, 0],
 		gameTricks: [0, 0],
 		winner: gamesWon[winner] >= config.gamesToWin ? winner : null,
 	};
@@ -356,12 +499,18 @@ export function view(match: Match, seat: Seat): View {
 		seat,
 		dealer: match.dealer,
 		trump: hand?.trump ?? null,
+		phase: hand?.phase ?? null,
+		bid: hand?.bid ?? null,
+		passed: hand?.passed ?? [],
 		turn: hand?.turn ?? null,
 		handsPlayed: match.handsPlayed,
 		config: match.config,
 		you: {
 			cards: hand?.hands[seat] ?? [],
-			legal: hand !== null && hand.turn === seat ? legalPlays(hand, seat) : [],
+			legal:
+				hand !== null && hand.phase === "play" && hand.turn === seat
+					? legalPlays(hand, seat)
+					: [],
 		},
 		opponents: SEATS.filter((s) => s !== seat).map((s) => ({
 			seat: s,
