@@ -6,6 +6,8 @@ import type { PresetName } from "../types.js";
 import { gameReducer, initialGameState } from "./gameReducer.js";
 import { HandEnd } from "./HandEnd.js";
 import { NewGame } from "./NewGame.js";
+import { ReviewTrick } from "./ReviewTrick.js";
+import { canReviewLastTrick } from "./reviewRule.js";
 import { Table } from "./Table.js";
 import { useGameLoop } from "./useGameLoop.js";
 
@@ -44,6 +46,8 @@ export function GameScreen() {
 				onNextHand={() => dispatch({ type: "nextHand", rng: Math.random })}
 				onNewGame={() => dispatch({ type: "reset" })}
 			/>
+			{/* Mounted only while reviewable, so its open state resets when the next trick starts. */}
+			{canReviewLastTrick(v) && <ReviewTrick view={v} />}
 			{error}
 		</>
 	);
