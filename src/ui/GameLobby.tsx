@@ -12,7 +12,9 @@ import { getOrCreateToken } from "../multiplayer/token.js";
 import type { Seat } from "../types.js";
 import type { LobbySeat } from "../worker/protocol.js";
 import { HandEnd } from "./HandEnd.js";
+import { LiveRegion } from "./LiveRegion.js";
 import { Table } from "./Table.js";
+import { useAnnouncements } from "./useAnnouncements.js";
 
 const SEATS: readonly Seat[] = [0, 1, 2, 3];
 
@@ -29,6 +31,7 @@ export function GameLobby({ code }: { code: string }) {
 	);
 	const [name, setName] = useState("");
 	const [connection, setConnection] = useState<RoomConnection | null>(null);
+	const messages = useAnnouncements(state.view);
 
 	useEffect(() => () => connection?.close(), [connection]);
 
@@ -81,6 +84,7 @@ export function GameLobby({ code }: { code: string }) {
 					onNextHand={() => connection.send({ type: "next" })}
 					onNewGame={() => router.push("/games/new")}
 				/>
+				<LiveRegion messages={messages} />
 				{alert}
 			</>
 		);
