@@ -12,6 +12,9 @@ export default defineConfig({
 			},
 		}),
 	],
+	server: {
+		allowedHosts: ["calix.taild9bf49.ts.net"],
+	},
 	test: {
 		exclude: [...configDefaults.exclude, "e2e/**"],
 	},
