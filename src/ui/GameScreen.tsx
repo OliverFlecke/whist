@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useReducer, useState } from "react";
+import { useCallback, useEffect, useReducer, useState } from "react";
 import { trickWinner, view } from "../engine.js";
 import type { PresetName, Seat, Suit } from "../types.js";
 import { DealAnimation } from "./DealAnimation.js";
@@ -14,6 +14,7 @@ import { NewGame } from "./NewGame.js";
 import { ReviewTrick } from "./ReviewTrick.js";
 import { canReviewLastTrick } from "./reviewRule.js";
 import { StartingPlayer } from "./StartingPlayer.js";
+import { loadSavedEvents, saveEvents } from "./savedGame.js";
 import { dealerFor, randomSeat } from "./starter.js";
 import { Table } from "./Table.js";
 import { useAnnouncements } from "./useAnnouncements.js";
@@ -26,6 +27,17 @@ export function GameScreen() {
 		undefined,
 		initialGameState,
 	);
+	// Restore the saved game after mount, not during render, so server and client render the same first frame.
+	// The save waits for ready, so the empty first state never overwrites what was stored.
+	const [ready, setReady] = useState(false);
+	useEffect(() => {
+		const events = loadSavedEvents(window.localStorage);
+		if (events) dispatch({ type: "restore", events });
+		setReady(true);
+	}, []);
+	useEffect(() => {
+		if (ready) saveEvents(window.localStorage, state.game.events);
+	}, [ready, state.game.events]);
 	// The deal animation runs over the table; the bots wait until the cards have landed.
 	const [dealing, setDealing] = useState(false);
 	const finishDealing = useCallback(() => setDealing(false), []);
@@ -66,6 +78,7 @@ export function GameScreen() {
 	const [lastTrump, setLastTrump] = useState<Suit | null>(null);
 	if (v?.trump && v.trump !== lastTrump) setLastTrump(v.trump);
 	const messages = useAnnouncements(v);
+	if (!ready) return null;
 	if (pending !== null) {
 		return (
 			<StartingPlayer

@@ -159,3 +159,17 @@ describe("gameReducer", () => {
 		expect(s.error).toBeNull();
 	});
 });
+
+describe("restore", () => {
+	it("rebuilds the saved game from its events", () => {
+		const s = started();
+		const saved = s.game.events;
+		const restored = gameReducer(initialGameState(), {
+			type: "restore",
+			events: saved,
+		});
+		expect(restored.game.events).toEqual(saved);
+		expect(must(restored.game.state).dealer).toBe(must(s.game.state).dealer);
+		expect(must(restored.game.state).hand).not.toBeNull();
+	});
+});

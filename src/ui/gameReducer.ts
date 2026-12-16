@@ -1,8 +1,8 @@
 // Singleplayer state: the engine game plus what the UI needs on top. Pure; rng comes in with the action.
 import { chooseCard } from "../bot.js";
-import { dispatch, emptyGame, type Game } from "../engine.js";
+import { dispatch, emptyGame, type Game, replay } from "../engine.js";
 import { resolveConfig } from "../rules.js";
-import type { Card, PresetName, Seat, Trick } from "../types.js";
+import type { Card, Event, PresetName, Seat, Trick } from "../types.js";
 
 export type GameState = {
 	readonly game: Game;
@@ -17,7 +17,8 @@ export type GameAction =
 	| { type: "botTick"; rng: () => number }
 	| { type: "nextHand"; rng: () => number }
 	| { type: "resetTrick" }
-	| { type: "reset" };
+	| { type: "reset" }
+	| { type: "restore"; events: readonly Event[] };
 
 export function initialGameState(): GameState {
 	return { game: emptyGame, viewer: 0, shownTrick: null, error: null };
@@ -81,6 +82,9 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 			return runEngine(state, (game) =>
 				dispatch(game, { type: "dealHand" }, action.rng),
 			);
+		case "restore":
+			// The events come from savedGame.loadSavedEvents, which checks they replay to a viewable game.
+			return { ...initialGameState(), game: replay(action.events) };
 		case "resetTrick":
 			return { ...state, shownTrick: null };
 		case "reset":
