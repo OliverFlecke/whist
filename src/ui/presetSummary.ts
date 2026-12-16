@@ -15,6 +15,20 @@ function gamesText(gamesToWin: number): string {
 	return `best of ${2 * gamesToWin - 1} games`;
 }
 
+export const PRESET_NAMES: readonly PresetName[] = [
+	"long",
+	"american-short",
+	"british-short",
+	"modern-short",
+];
+
+export const PRESET_LABELS: Record<PresetName, string> = {
+	long: "Long whist",
+	"american-short": "American short whist",
+	"british-short": "British short whist",
+	"modern-short": "Modern short whist",
+};
+
 export function presetSummary(name: PresetName): string {
 	const { target, honours, gamesToWin } = PRESETS[name];
 	// The engine adds honour values to points, so only the honour-free game counts odd tricks alone.

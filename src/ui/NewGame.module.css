@@ -1,0 +1,87 @@
+.page {
+	max-width: 32rem;
+	margin: 0 auto;
+	padding: 2rem 1rem;
+}
+
+.heading {
+	margin: 0 0 1.5rem;
+	font-size: 1.75rem;
+}
+
+.fieldset {
+	margin: 0 0 1.5rem;
+	padding: 0;
+	border: 0;
+}
+
+.legend {
+	margin-bottom: 0.75rem;
+	padding: 0;
+	font-weight: 600;
+}
+
+.list {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+/* The whole row is the click target. The radio is visually hidden but still focusable. */
+.option {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+	padding: 1rem 1.25rem;
+	border: 2px solid #cbd5e1;
+	border-radius: 0.75rem;
+	background: #fff;
+	cursor: pointer;
+}
+
+.option:hover {
+	border-color: #94a3b8;
+}
+
+.option:has(.radio:checked) {
+	border-color: #2563eb;
+	background: #eff6ff;
+}
+
+.option:has(.radio:focus-visible) {
+	outline: 3px solid #2563eb;
+	outline-offset: 2px;
+}
+
+.radio {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: 0;
+	opacity: 0;
+	pointer-events: none;
+}
+
+.title {
+	font-weight: 600;
+	font-size: 1.05rem;
+}
+
+.summary {
+	color: #475569;
+	font-size: 0.9rem;
+}
+
+.actions {
+	display: flex;
+	align-items: center;
+	gap: 1.25rem;
+}
+
+.link {
+	color: #1d4ed8;
+}

@@ -1,0 +1,41 @@
+.button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 2.75rem; /* 44px touch target */
+	padding: 0.5rem 1.25rem;
+	border: 2px solid transparent;
+	border-radius: 0.5rem;
+	font: inherit;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.primary {
+	background: #facc15;
+	color: #111827;
+}
+
+.primary:hover:not(:disabled) {
+	background: #eab308;
+}
+
+.secondary {
+	background: transparent;
+	border-color: currentColor;
+	color: inherit;
+}
+
+.secondary:hover:not(:disabled) {
+	background: rgb(255 255 255 / 0.1);
+}
+
+.button:focus-visible {
+	outline: 3px solid #2563eb;
+	outline-offset: 2px;
+}
+
+.button:disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
+}

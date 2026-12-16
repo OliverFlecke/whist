@@ -11,6 +11,7 @@ import {
 import { getOrCreateToken } from "../multiplayer/token.js";
 import type { Seat } from "../types.js";
 import type { LobbySeat } from "../worker/protocol.js";
+import { Button } from "./Button.js";
 import { HandEnd } from "./HandEnd.js";
 import { LiveRegion } from "./LiveRegion.js";
 import { Table } from "./Table.js";
@@ -59,9 +60,9 @@ export function GameLobby({ code }: { code: string }) {
 							onChange={(event) => setName(event.target.value)}
 						/>
 					</label>
-					<button type="submit" disabled={name.trim() === ""}>
+					<Button type="submit" disabled={name.trim() === ""}>
 						Join
-					</button>
+					</Button>
 				</form>
 			</main>
 		);
@@ -107,12 +108,9 @@ export function GameLobby({ code }: { code: string }) {
 				</ol>
 			)}
 			{seat !== null && lobby?.host === seat && (
-				<button
-					type="button"
-					onClick={() => connection.send({ type: "start" })}
-				>
+				<Button onClick={() => connection.send({ type: "start" })}>
 					Start
-				</button>
+				</Button>
 			)}
 			{alert}
 		</main>

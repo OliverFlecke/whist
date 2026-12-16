@@ -1,20 +1,8 @@
 import { useState } from "react";
 import type { PresetName } from "../types.js";
-import { presetSummary } from "./presetSummary.js";
-
-const PRESET_NAMES: readonly PresetName[] = [
-	"long",
-	"american-short",
-	"british-short",
-	"modern-short",
-];
-
-const LABELS: Record<PresetName, string> = {
-	long: "Long whist",
-	"american-short": "American short whist",
-	"british-short": "British short whist",
-	"modern-short": "Modern short whist",
-};
+import { Button } from "./Button.js";
+import styles from "./NewGame.module.css";
+import { PRESET_LABELS, PRESET_NAMES, presetSummary } from "./presetSummary.js";
 
 // Pick a preset, then start. The choice lives here until Start is pressed.
 export function NewGame({
@@ -24,26 +12,35 @@ export function NewGame({
 }) {
 	const [preset, setPreset] = useState<PresetName>("modern-short");
 	return (
-		<section>
-			<fieldset>
-				<legend>Choose a game</legend>
-				{PRESET_NAMES.map((name) => (
-					<label key={name}>
-						<input
-							type="radio"
-							name="preset"
-							value={name}
-							checked={preset === name}
-							onChange={() => setPreset(name)}
-						/>
-						{LABELS[name]}
-						<span>{presetSummary(name)}</span>
-					</label>
-				))}
+		<section className={styles.page}>
+			<h1 className={styles.heading}>New game</h1>
+			<fieldset className={styles.fieldset}>
+				<legend className={styles.legend}>Choose a game</legend>
+				<ul className={styles.list}>
+					{PRESET_NAMES.map((name) => (
+						<li key={name}>
+							<label className={styles.option}>
+								<input
+									className={styles.radio}
+									type="radio"
+									name="preset"
+									value={name}
+									checked={preset === name}
+									onChange={() => setPreset(name)}
+								/>
+								<span className={styles.title}>{PRESET_LABELS[name]}</span>
+								<span className={styles.summary}>{presetSummary(name)}</span>
+							</label>
+						</li>
+					))}
+				</ul>
 			</fieldset>
-			<button type="button" onClick={() => onStart(preset)}>
-				Start
-			</button>
+			<div className={styles.actions}>
+				<Button onClick={() => onStart(preset)}>Start</Button>
+				<a className={styles.link} href="/rules">
+					How to play
+				</a>
+			</div>
 		</section>
 	);
 }

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { View } from "../types.js";
+import { Button } from "./Button.js";
 import styles from "./ReviewTrick.module.css";
 import { canReviewLastTrick } from "./reviewRule.js";
 import { Trick } from "./Trick.js";
@@ -10,14 +11,13 @@ export function ReviewTrick({ view }: { view: View }) {
 	if (view.lastTrick === null || !canReviewLastTrick(view)) return null;
 	return (
 		<>
-			<button
-				type="button"
+			<Button
 				className={styles.button}
 				aria-expanded={reviewing}
 				onClick={() => setReviewing(!reviewing)}
 			>
 				Last trick
-			</button>
+			</Button>
 			{reviewing && (
 				<section className={styles.panel} aria-label="Last trick">
 					<h2 className={styles.heading}>Last trick</h2>

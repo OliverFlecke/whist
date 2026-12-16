@@ -1,5 +1,6 @@
 import { sideOf } from "../engine.js";
 import type { Side, View } from "../types.js";
+import { Button } from "./Button.js";
 import styles from "./HandEnd.module.css";
 import { sideLabel } from "./ScorePanel.js";
 
@@ -25,9 +26,7 @@ export function HandEnd({
 						? "You & partner win the match"
 						: "Opponents win the match"}
 				</p>
-				<button type="button" className={styles.button} onClick={onNewGame}>
-					New game
-				</button>
+				<Button onClick={onNewGame}>New game</Button>
 			</section>
 		);
 	}
@@ -42,9 +41,7 @@ export function HandEnd({
 					</li>
 				))}
 			</ul>
-			<button type="button" className={styles.button} onClick={onNextHand}>
-				Next hand
-			</button>
+			<Button onClick={onNextHand}>Next hand</Button>
 		</section>
 	);
 }
