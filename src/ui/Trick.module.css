@@ -1,0 +1,35 @@
+.trick {
+	display: grid;
+	grid-template-areas:
+		". top ."
+		"left . right"
+		". bottom .";
+	grid-template-columns: 1fr 1fr 1fr;
+	justify-items: center;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.slot {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 4.5rem;
+	min-height: 6.5rem;
+}
+
+.bottom {
+	grid-area: bottom;
+}
+
+.left {
+	grid-area: left;
+}
+
+.top {
+	grid-area: top;
+}
+
+.right {
+	grid-area: right;
+}

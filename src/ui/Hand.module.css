@@ -1,0 +1,11 @@
+.hand {
+	display: flex;
+	justify-content: center;
+	padding-top: 1rem;
+}
+
+.slot {
+	margin-inline: -0.6rem;
+	transform: rotate(calc((var(--index) - (var(--count) - 1) / 2) * 4deg));
+	transform-origin: bottom center;
+}
