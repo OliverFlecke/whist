@@ -12,7 +12,7 @@ export type GameState = {
 };
 
 export type GameAction =
-	| { type: "start"; preset: PresetName; rng: () => number }
+	| { type: "start"; preset: PresetName; rng: () => number; dealer?: Seat }
 	| { type: "play"; card: Card }
 	| { type: "botTick"; rng: () => number }
 	| { type: "nextHand"; rng: () => number }
@@ -50,6 +50,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 					dispatch(emptyGame, {
 						type: "startMatch",
 						config: resolveConfig(action.preset),
+						dealer: action.dealer,
 					}),
 					{ type: "dealHand" },
 					action.rng,

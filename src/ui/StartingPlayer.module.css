@@ -1,0 +1,95 @@
+.stage {
+	position: fixed;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 1.5rem;
+	background: #14532d;
+	color: #f8fafc;
+}
+
+/* The disc is the table seen from above; the labels sit where each player sits. */
+.disc {
+	position: relative;
+	width: min(70vmin, 26rem);
+	aspect-ratio: 1;
+	border: 2px dashed rgb(248 250 252 / 0.35);
+	border-radius: 50%;
+}
+
+.label {
+	position: absolute;
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+.top {
+	top: -2rem;
+	left: 50%;
+	transform: translateX(-50%);
+}
+
+.bottom {
+	bottom: -2rem;
+	left: 50%;
+	transform: translateX(-50%);
+}
+
+.left {
+	left: -4.5rem;
+	top: 50%;
+	transform: translateY(-50%);
+}
+
+.right {
+	right: -4.5rem;
+	top: 50%;
+	transform: translateY(-50%);
+}
+
+/* A needle from the centre to the rim. Its base is the disc centre, so rotating it turns it about the middle. */
+.needle {
+	position: absolute;
+	left: calc(50% - 0.6rem);
+	top: 4%;
+	width: 1.2rem;
+	height: 46%;
+	background: #facc15;
+	clip-path: polygon(
+		50% 0,
+		100% 30%,
+		70% 30%,
+		70% 100%,
+		30% 100%,
+		30% 30%,
+		0 30%
+	);
+	transform-origin: 50% 100%;
+	transform: rotate(var(--turn));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.needle {
+		animation: spin 2.4s cubic-bezier(0.15, 0.7, 0.2, 1) forwards;
+	}
+}
+
+@keyframes spin {
+	from {
+		transform: rotate(0deg);
+	}
+	to {
+		transform: rotate(var(--turn));
+	}
+}
+
+/* Above the disc, so the bottom label never sits under it. */
+.result {
+	order: -1;
+	margin: 0 0 1.5rem;
+	min-height: 1.5em;
+	font-size: 1.25rem;
+	font-weight: 700;
+}

@@ -58,6 +58,16 @@ function playUntil(
 const handScored = (s: GameState): boolean =>
 	s.game.events.some((e) => e.type === "handScored");
 
+it("starts the match with the chosen dealer", () => {
+	const s = gameReducer(initialGameState(), {
+		type: "start",
+		preset: "modern-short",
+		rng: seeded(1),
+		dealer: 2,
+	});
+	expect(must(s.game.state).dealer).toBe(2);
+});
+
 describe("gameReducer", () => {
 	it("starts a match and deals a hand with no error", () => {
 		const s = started();

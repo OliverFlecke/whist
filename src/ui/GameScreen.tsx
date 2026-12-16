@@ -1,15 +1,18 @@
 "use client";
 
-import { useReducer, useState } from "react";
+import { useCallback, useReducer, useState } from "react";
 import { trickWinner, view } from "../engine.js";
-import type { PresetName, Suit } from "../types.js";
+import type { PresetName, Seat, Suit } from "../types.js";
 import styles from "./GameScreen.module.css";
 import { gameReducer, initialGameState } from "./gameReducer.js";
 import { HandEnd } from "./HandEnd.js";
 import { LiveRegion } from "./LiveRegion.js";
+import { prefersReducedMotion } from "./motion.js";
 import { NewGame } from "./NewGame.js";
 import { ReviewTrick } from "./ReviewTrick.js";
 import { canReviewLastTrick } from "./reviewRule.js";
+import { StartingPlayer } from "./StartingPlayer.js";
+import { dealerFor, randomSeat } from "./starter.js";
 import { Table } from "./Table.js";
 import { useAnnouncements } from "./useAnnouncements.js";
 import { useGameLoop } from "./useGameLoop.js";
@@ -23,8 +26,32 @@ export function GameScreen() {
 	);
 	useGameLoop(state, dispatch);
 
-	const startGame = (preset: PresetName) =>
-		dispatch({ type: "start", preset, rng: Math.random });
+	// The starter is picked first. With motion allowed, the spinner shows it before the match starts.
+	const [pending, setPending] = useState<{
+		preset: PresetName;
+		leader: Seat;
+	} | null>(null);
+	const startMatch = useCallback(
+		(preset: PresetName, leader: Seat) =>
+			dispatch({
+				type: "start",
+				preset,
+				rng: Math.random,
+				dealer: dealerFor(leader),
+			}),
+		[],
+	);
+	const startGame = (preset: PresetName) => {
+		const leader = randomSeat();
+		if (prefersReducedMotion()) startMatch(preset, leader);
+		else setPending({ preset, leader });
+	};
+	const finishSpinner = useCallback(() => {
+		if (pending !== null) {
+			startMatch(pending.preset, pending.leader);
+			setPending(null);
+		}
+	}, [pending, startMatch]);
 	const error = state.error === null ? null : <p role="alert">{state.error}</p>;
 
 	const match = state.game.state;
@@ -33,6 +60,15 @@ export function GameScreen() {
 	const [lastTrump, setLastTrump] = useState<Suit | null>(null);
 	if (v?.trump && v.trump !== lastTrump) setLastTrump(v.trump);
 	const messages = useAnnouncements(v);
+	if (pending !== null) {
+		return (
+			<StartingPlayer
+				viewer={state.viewer}
+				leader={pending.leader}
+				onDone={finishSpinner}
+			/>
+		);
+	}
 	if (v === null) {
 		return (
 			<main>
