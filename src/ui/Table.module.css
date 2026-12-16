@@ -1,29 +1,47 @@
 .table {
+	/* Card size follows the viewport height so the whole table fits without scrolling. */
+	--card-h: clamp(4.5rem, 13vh, 6.5rem);
+	--card-w: calc(var(--card-h) * 9 / 13);
 	display: grid;
 	grid-template-areas:
 		". top ."
 		"left center right"
 		". bottom score";
 	grid-template-columns: 1fr auto 1fr;
+	grid-template-rows: auto minmax(0, 1fr) auto;
+	box-sizing: border-box;
+	height: 100vh;
 	gap: 0.5rem;
-	padding: 1rem;
+	padding: 0.5rem;
 	background: #14532d;
+}
+
+@supports (height: 100dvh) {
+	.table {
+		height: 100dvh;
+	}
 }
 
 .top {
 	grid-area: top;
+	justify-self: center;
 }
 
 .left {
 	grid-area: left;
+	align-self: center;
+	justify-self: start;
 }
 
 .right {
 	grid-area: right;
+	align-self: center;
+	justify-self: end;
 }
 
 .bottom {
 	grid-area: bottom;
+	justify-self: center;
 }
 
 .score {

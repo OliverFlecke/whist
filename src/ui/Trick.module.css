@@ -14,8 +14,8 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	min-width: 4.5rem;
-	min-height: 6.5rem;
+	min-width: var(--card-w, 4.5rem);
+	min-height: var(--card-h, 6.5rem);
 }
 
 .bottom {

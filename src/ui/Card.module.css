@@ -3,8 +3,8 @@
 	flex-direction: column;
 	justify-content: space-between;
 	box-sizing: border-box;
-	width: 4.5rem;
-	height: 6.5rem;
+	width: var(--card-w, 4.5rem);
+	height: var(--card-h, 6.5rem);
 	padding: 0.4rem;
 	border: 1px solid #94a3b8;
 	border-radius: 0.5rem;

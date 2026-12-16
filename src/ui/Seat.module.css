@@ -39,12 +39,22 @@
 	font-weight: 600;
 }
 
+/* Opponents' cards overlap so 13 backs fit in the table; each later back covers all but a strip of the previous one. */
 .backs {
 	display: flex;
-	gap: 0.25rem;
+}
+
+.backs > * + * {
+	margin-left: calc(var(--card-w, 4.5rem) * -0.8);
 }
 
 .seat[data-position="left"] .backs,
 .seat[data-position="right"] .backs {
 	flex-direction: column;
+}
+
+.seat[data-position="left"] .backs > * + *,
+.seat[data-position="right"] .backs > * + * {
+	margin-left: 0;
+	margin-top: calc(var(--card-h, 6.5rem) * -0.8);
 }
