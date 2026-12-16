@@ -67,6 +67,11 @@ function sideRow(html: string, side: 0 | 1): string {
 	return html.slice(start, html.indexOf("</tr>", start));
 }
 
+// Each opening <button> tag in a markup fragment.
+function buttons(markup: string): string[] {
+	return [...markup.matchAll(/<button[^>]*>/g)].map((match) => match[0]);
+}
+
 function labels(markup: string): string[] {
 	return [...markup.matchAll(/aria-label="([^"]*)"/g)].map(
 		(match) => match[1] ?? "",
@@ -142,6 +147,61 @@ describe("Table", () => {
 		const v = view(must(startedGame().state), 0);
 		const html = renderToStaticMarkup(<Table view={v} />);
 		expect(html).toContain("No trump");
+	});
+
+	it("renders no buttons without onPlay", () => {
+		const html = renderToStaticMarkup(<Table view={dealtView(1)} />);
+		expect(buttons(html)).toEqual([]);
+	});
+
+	it("makes every card clickable on the viewer's turn", () => {
+		// Dealer is seat 0, so seat 1 leads: the viewer at seat 1 may play any card.
+		const v = dealtView(1);
+		const html = renderToStaticMarkup(<Table view={v} onPlay={() => {}} />);
+		const cards = buttons(seatMarkup(html, "bottom"));
+		expect(cards).toHaveLength(13);
+		for (const button of cards) {
+			expect(button).not.toContain("disabled");
+		}
+	});
+
+	it("disables every card with 'Not your turn' off the viewer's turn", () => {
+		const html = renderToStaticMarkup(
+			<Table view={dealtView(0)} onPlay={() => {}} />,
+		);
+		const cards = buttons(seatMarkup(html, "bottom"));
+		expect(cards).toHaveLength(13);
+		for (const button of cards) {
+			expect(button).toContain("disabled");
+			expect(button).toContain('title="Not your turn"');
+		}
+	});
+
+	it("enables only the cards in view.you.legal", () => {
+		// The deal gives seat 2 no card of the led suit, so every card is legal there.
+		// A restricted set is set by hand to check that Table passes view.you.legal through.
+		const dealt = leadPlayedView(2);
+		const v = {
+			...dealt,
+			you: { ...dealt.you, legal: dealt.you.cards.slice(0, 2) },
+		};
+		const html = renderToStaticMarkup(<Table view={v} onPlay={() => {}} />);
+		const cards = buttons(seatMarkup(html, "bottom"));
+		expect(cards.filter((button) => !button.includes("disabled"))).toHaveLength(
+			v.you.legal.length,
+		);
+		for (const button of cards.filter((b) => b.includes("disabled"))) {
+			expect(button).toContain('title="You must follow suit"');
+		}
+	});
+
+	it("renders no buttons for opponents, even with onPlay", () => {
+		const html = renderToStaticMarkup(
+			<Table view={leadPlayedView(0)} onPlay={() => {}} />,
+		);
+		for (const position of ["left", "top", "right"]) {
+			expect(buttons(seatMarkup(html, position))).toEqual([]);
+		}
 	});
 
 	it("shows the points of both sides", () => {

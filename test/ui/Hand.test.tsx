@@ -9,6 +9,15 @@ function labels(html: string): string[] {
 	);
 }
 
+// Each opening <button> tag, so attributes can be read per card.
+function buttons(html: string): string[] {
+	return [...html.matchAll(/<button[^>]*>/g)].map((match) => match[0]);
+}
+
+function titleOf(button: string): string | undefined {
+	return button.match(/title="([^"]*)"/)?.[1];
+}
+
 describe("Hand", () => {
 	it("renders exactly the cards it is given", () => {
 		const cards: Card[] = [
@@ -26,5 +35,47 @@ describe("Hand", () => {
 
 	it("renders no cards for an empty hand", () => {
 		expect(labels(renderToStaticMarkup(<Hand cards={[]} />))).toEqual([]);
+	});
+
+	it("renders no buttons without onPlay", () => {
+		const cards: Card[] = [{ suit: "hearts", rank: 12 }];
+		const legal: Card[] = [{ suit: "hearts", rank: 12 }];
+		const html = renderToStaticMarkup(<Hand cards={cards} legal={legal} />);
+		expect(buttons(html)).toEqual([]);
+	});
+
+	it("enables only the legal cards and explains the others", () => {
+		const cards: Card[] = [
+			{ suit: "hearts", rank: 12 },
+			{ suit: "clubs", rank: 2 },
+			{ suit: "spades", rank: 14 },
+		];
+		// Separate objects: legal is matched by suit and rank, not identity.
+		const legal: Card[] = [{ suit: "hearts", rank: 12 }];
+		const html = renderToStaticMarkup(
+			<Hand cards={cards} legal={legal} onPlay={() => {}} />,
+		);
+		const [first, second, third] = buttons(html);
+		expect(buttons(html)).toHaveLength(3);
+		expect(first).not.toContain("disabled");
+		expect(titleOf(first ?? "")).toBeUndefined();
+		expect(second).toContain("disabled");
+		expect(titleOf(second ?? "")).toBe("You must follow suit");
+		expect(third).toContain("disabled");
+		expect(titleOf(third ?? "")).toBe("You must follow suit");
+	});
+
+	it("says it is not your turn when no card is legal", () => {
+		const cards: Card[] = [
+			{ suit: "hearts", rank: 12 },
+			{ suit: "clubs", rank: 2 },
+		];
+		const html = renderToStaticMarkup(
+			<Hand cards={cards} legal={[]} onPlay={() => {}} />,
+		);
+		for (const button of buttons(html)) {
+			expect(button).toContain("disabled");
+			expect(titleOf(button)).toBe("Not your turn");
+		}
 	});
 });

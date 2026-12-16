@@ -4,6 +4,26 @@
 	padding: 0.5rem 0 1rem;
 }
 
+/* A card-shaped button: no chrome, the Card face is the visible part. */
+.play {
+	display: block;
+	padding: 0;
+	border: 0;
+	border-radius: 0.5rem;
+	background: none;
+	cursor: pointer;
+}
+
+.play:focus-visible {
+	outline: 3px solid #2563eb;
+	outline-offset: 3px;
+}
+
+.play:disabled {
+	opacity: 0.45;
+	cursor: not-allowed;
+}
+
 .slot {
 	margin-inline: -0.6rem;
 	transform: rotate(calc((var(--index) - (var(--count) - 1) / 2) * 4deg));

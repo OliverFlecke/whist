@@ -1,5 +1,5 @@
 import { seatsFor } from "../layout.js";
-import type { Seat as SeatIndex, View } from "../types.js";
+import type { Card, Seat as SeatIndex, View } from "../types.js";
 import { ScorePanel } from "./ScorePanel.js";
 import { Seat } from "./Seat.js";
 import styles from "./Table.module.css";
@@ -7,12 +7,15 @@ import { Trick } from "./Trick.js";
 import { TrumpIndicator } from "./TrumpIndicator.js";
 
 // The viewer sits at the bottom and sees its own cards; opponents show only card backs.
+// onPlay makes the viewer's legal cards clickable.
 export function Table({
 	view,
 	names,
+	onPlay,
 }: {
 	view: View;
 	names?: readonly [string, string, string, string];
+	onPlay?: (card: Card) => void;
 }) {
 	const seats = seatsFor(view.seat);
 	const nameOf = (seat: SeatIndex): string =>
@@ -51,6 +54,8 @@ export function Table({
 					position="bottom"
 					isTurn={view.turn === seats.bottom}
 					hand={view.you.cards}
+					legal={view.you.legal}
+					onPlay={onPlay}
 				/>
 			</div>
 			<div className={styles.center}>

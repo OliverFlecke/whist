@@ -9,12 +9,16 @@ export function Seat({
 	position,
 	isTurn,
 	hand,
+	legal,
+	onPlay,
 	backs,
 }: {
 	name: string;
 	position: "bottom" | "left" | "top" | "right";
 	isTurn: boolean;
 	hand?: readonly PlayingCard[];
+	legal?: readonly PlayingCard[];
+	onPlay?: (card: PlayingCard) => void;
 	backs?: number;
 }) {
 	return (
@@ -30,7 +34,7 @@ export function Seat({
 				<span className={styles.name}>{name}</span>
 			</div>
 			{hand !== undefined ? (
-				<Hand cards={hand} />
+				<Hand cards={hand} legal={legal} onPlay={onPlay} />
 			) : (
 				<div className={styles.backs}>
 					{Array.from({ length: backs ?? 0 }, (_, index) => (
