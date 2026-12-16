@@ -4,14 +4,19 @@ import type { PresetName } from "../types.js";
 import { parseClientFrame, type ServerMessage } from "./protocol.js";
 import {
 	applyIntent,
+	botStep,
 	type Connection,
 	decodeRoom,
 	emptyRoom,
 	encodeRoom,
+	isBotTurn,
 	NO_CONNECTION,
 	type Room,
 	seatOf,
 } from "./room.js";
+
+// Pause before each bot move, so clients see the previous move first.
+const BOT_DELAY_MS = 600;
 
 // Room state is read from SQLite on every call, not cached in a field, so it survives hibernation.
 // Accepts WebSockets with the hibernation API. Each text frame is a ClientMessage; applyIntent decides what it does.
@@ -37,7 +42,10 @@ export class GameRoom extends DurableObject {
 		return new Response(null, { status: 101, webSocket: client });
 	}
 
-	webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): void {
+	async webSocketMessage(
+		ws: WebSocket,
+		message: string | ArrayBuffer,
+	): Promise<void> {
 		const intent =
 			typeof message === "string" ? parseClientFrame(message) : null;
 		if (!intent) {
@@ -57,6 +65,25 @@ export class GameRoom extends DurableObject {
 		this.saveRoom(result.room);
 		ws.serializeAttachment(result.connection);
 		this.broadcastViews(result.room);
+		await this.scheduleBotTurn(result.room);
+	}
+
+	// One bot move per alarm. Each alarm plays a single card, broadcasts it, then schedules the next if a bot is still on turn.
+	async alarm(): Promise<void> {
+		const room = this.loadRoom();
+		if (!room) return;
+		const next = botStep(room, Math.random);
+		if (!next) return;
+		this.saveRoom(next);
+		this.broadcastViews(next);
+		await this.scheduleBotTurn(next);
+	}
+
+	// setAlarm replaces any alarm already set, so there is at most one pending bot move.
+	private async scheduleBotTurn(room: Room): Promise<void> {
+		if (isBotTurn(room)) {
+			await this.ctx.storage.setAlarm(Date.now() + BOT_DELAY_MS);
+		}
 	}
 
 	private broadcastViews(room: Room): void {

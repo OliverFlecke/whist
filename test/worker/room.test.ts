@@ -5,6 +5,7 @@ import type { Card, Seat } from "../../src/types.js";
 import type { ClientMessage } from "../../src/worker/protocol.js";
 import {
 	applyIntent,
+	botStep,
 	type Connection,
 	decodeRoom,
 	emptyRoom,
@@ -533,6 +534,63 @@ describe("applyIntent: leave", () => {
 		expect(
 			errorOf(applyIntent(left, connectionOf(1), { type: "play", card }, rng)),
 		).toBe("join the room first");
+	});
+});
+
+describe("botStep", () => {
+	it("returns null when a human is on turn", () => {
+		const room = startedRoom(seededRng(20));
+		expect(must(room.game.state?.hand).turn).toBe(1);
+		expect(botStep(room, seededRng(21))).toBeNull();
+	});
+
+	it("plays one bot card and passes the turn to the next seat", () => {
+		const rng = seededRng(22);
+		const room = ok(
+			applyIntent(oneHumanRoom(), connectionOf(0), { type: "start" }, rng),
+		).room;
+		const before = must(room.game.state?.hand);
+		expect(before.turn).toBe(1);
+
+		const after = must(botStep(room, rng));
+		const played = must(after.game.events.at(-1));
+		if (played.type !== "cardPlayed") throw new Error("expected a card played");
+		expect(played.seat).toBe(1);
+		expect(legalPlays(before, 1)).toContainEqual(played.card);
+
+		const seen = view(must(after.game.state), 0);
+		expect(seen.trick).toEqual([{ seat: 1, card: played.card }]);
+		expect(seen.turn).toBe(2);
+	});
+
+	it("completes a hand with one human and three bots, given only the human's moves", () => {
+		const rng = seededRng(23);
+		let room = ok(
+			applyIntent(oneHumanRoom(), connectionOf(0), { type: "start" }, rng),
+		).room;
+		// Bots move only through botStep. The human is asked for a card only when botStep has nothing to play.
+		for (let step = 0; step < 200; step++) {
+			const afterBot = botStep(room, rng);
+			if (afterBot) {
+				room = afterBot;
+				continue;
+			}
+			const hand = room.game.state?.hand;
+			if (!hand) break;
+			expect(hand.turn).toBe(0);
+			const card = must(legalPlays(hand, 0)[0]);
+			room = ok(
+				applyIntent(room, connectionOf(0), { type: "play", card }, rng),
+			).room;
+		}
+
+		expect(room.game.state?.hand).toBeNull();
+		expect(
+			room.game.events.filter((e) => e.type === "handScored"),
+		).toHaveLength(1);
+		expect(
+			room.game.events.filter((e) => e.type === "cardPlayed" && e.seat === 0),
+		).toHaveLength(13);
 	});
 });
 
