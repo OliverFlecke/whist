@@ -31,6 +31,15 @@ function dealtView(seat: Seat): View {
 	return view(must(game.state), seat);
 }
 
+// Seat 1 leads and plays once, so it holds 12 cards while seats 2 and 3 hold 13.
+function leadPlayedView(seat: Seat): View {
+	const game = dispatch(startedGame(), { type: "dealHand" }, rng);
+	const hand = must(must(game.state).hand);
+	const card = chooseCard(hand, hand.turn, rng);
+	const played = dispatch(game, { type: "playCard", seat: hand.turn, card });
+	return view(must(played.state), seat);
+}
+
 // "long" has no honours and a target of 10, so one hand never ends the game
 // and its points stay on the table.
 function playedHandView(seat: Seat): View {
@@ -110,6 +119,15 @@ describe("Table", () => {
 				Array.from({ length: 13 }, () => FACE_DOWN),
 			);
 		}
+	});
+
+	it("places each opponent's backs at that opponent's seat", () => {
+		const v = leadPlayedView(0);
+		expect(v.opponents.map((opponent) => opponent.count)).toEqual([12, 13, 13]);
+		const html = renderToStaticMarkup(<Table view={v} />);
+		expect(labels(seatMarkup(html, "left"))).toHaveLength(12);
+		expect(labels(seatMarkup(html, "top"))).toHaveLength(13);
+		expect(labels(seatMarkup(html, "right"))).toHaveLength(13);
 	});
 
 	it("shows the trump suit", () => {
