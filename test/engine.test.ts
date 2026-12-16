@@ -61,7 +61,7 @@ function playToEnd(game: Game, rng: () => number): Game {
 		if (!m) throw new Error("no match");
 		if (m.winner !== null) return g;
 		const hand = m.hand;
-		if (!hand || hand.done) {
+		if (!hand) {
 			g = dispatch(g, { type: "dealHand" }, rng);
 			continue;
 		}
@@ -69,6 +69,17 @@ function playToEnd(game: Game, rng: () => number): Game {
 		g = dispatch(g, { type: "playCard", seat: hand.turn, card }, rng);
 	}
 	throw new Error("match did not finish");
+}
+
+// Plays the next `count` cards of the current hand with bots.
+function playCards(game: Game, count: number, rng: () => number): Game {
+	let g = game;
+	for (let i = 0; i < count; i++) {
+		const hand = handOf(g);
+		const card = chooseCard(hand, hand.turn, rng);
+		g = dispatch(g, { type: "playCard", seat: hand.turn, card });
+	}
+	return g;
 }
 
 describe("deck and dealing", () => {
@@ -131,7 +142,6 @@ describe("tricks", () => {
 			trick: [{ seat: 0 as const, card: must(hands[1][0]) }],
 			lastTrick: null,
 			tricks: [0, 0] as const,
-			done: false,
 		};
 		const led = must(hand.trick[0]).card.suit;
 		const legal = legalPlays(hand, 2);
@@ -154,7 +164,7 @@ describe("tricks", () => {
 			});
 		}
 		expect(handOf(g).trick).toEqual([]);
-		expect(handOf(g).lastTrick).toHaveLength(4);
+		expect(stateOf(g).lastTrick).toHaveLength(4);
 	});
 });
 
@@ -193,6 +203,68 @@ describe("commands are checked", () => {
 		).toThrow();
 		expect(() => resolveConfig("modern-short", { target: 0 })).toThrow();
 		expect(() => checkConfig({ ...PRESETS.long, gamesToWin: 0 })).toThrow();
+	});
+});
+
+describe("end of hand", () => {
+	it("the 13th card emits handScored and leaves no hand in progress", () => {
+		const almost = playCards(
+			dispatch(startGame(), { type: "dealHand" }, seeded(8)),
+			51,
+			seeded(9),
+		);
+		expect(almost.events.at(-1)?.type).toBe("cardPlayed");
+		const hand = handOf(almost);
+		const card = chooseCard(hand, hand.turn, seeded(10));
+		const g = dispatch(almost, { type: "playCard", seat: hand.turn, card });
+		expect(g.events.slice(-2).map((e) => e.type)).toEqual([
+			"cardPlayed",
+			"handScored",
+		]);
+		expect(stateOf(g).hand).toBeNull();
+	});
+
+	it("dealHand is rejected during a hand and allowed after handScored", () => {
+		const almost = playCards(
+			dispatch(startGame(), { type: "dealHand" }, seeded(8)),
+			51,
+			seeded(9),
+		);
+		expect(() => decide(almost.state, { type: "dealHand" })).toThrow(
+			"hand already in progress",
+		);
+		const hand = handOf(almost);
+		const card = chooseCard(hand, hand.turn, seeded(10));
+		const finished = dispatch(almost, {
+			type: "playCard",
+			seat: hand.turn,
+			card,
+		});
+		const next = dispatch(finished, { type: "dealHand" }, seeded(11));
+		expect(next.events.at(-1)?.type).toBe("handDealt");
+		expect(stateOf(next).hand).not.toBeNull();
+	});
+
+	it("match.lastTrick is the 13th trick and survives the deal of the next hand", () => {
+		const almost = playCards(
+			dispatch(startGame(), { type: "dealHand" }, seeded(8)),
+			51,
+			seeded(9),
+		);
+		const hand = handOf(almost);
+		const card = chooseCard(hand, hand.turn, seeded(10));
+		const finished = dispatch(almost, {
+			type: "playCard",
+			seat: hand.turn,
+			card,
+		});
+		expect(stateOf(finished).lastTrick).toHaveLength(4);
+		expect(stateOf(finished).lastTrick).toContainEqual({
+			seat: hand.turn,
+			card,
+		});
+		const next = dispatch(finished, { type: "dealHand" }, seeded(11));
+		expect(stateOf(next).lastTrick).toEqual(stateOf(finished).lastTrick);
 	});
 });
 

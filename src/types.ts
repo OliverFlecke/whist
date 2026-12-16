@@ -39,9 +39,7 @@ export type ActiveHand = {
 	readonly honours: readonly [number, number]; // indexed by Side
 	readonly turn: Seat;
 	readonly trick: Trick; // plays in the current trick
-	readonly lastTrick: Trick | null; // the most recently completed trick
 	readonly tricks: readonly [number, number]; // indexed by Side
-	readonly done: boolean;
 };
 
 export type Match = {
@@ -53,7 +51,8 @@ export type Match = {
 	readonly gamesWon: readonly [number, number];
 	readonly stakes: readonly [number, number];
 	readonly winner: Side | null;
-	readonly hand: ActiveHand | null;
+	readonly lastTrick: Trick | null; // the most recently completed trick, kept across hands
+	readonly hand: ActiveHand | null; // null between hands
 };
 
 // Facts that happened. The state is always derivable from these.
@@ -64,7 +63,8 @@ export type Event =
 			readonly dealer: Seat;
 	  }
 	| { readonly type: "handDealt"; readonly hands: Hands; readonly trump: Suit }
-	| { readonly type: "cardPlayed"; readonly seat: Seat; readonly card: Card };
+	| { readonly type: "cardPlayed"; readonly seat: Seat; readonly card: Card }
+	| { readonly type: "handScored" };
 
 // Requests from the outside. decide() checks them against the state and emits events.
 export type Command =

@@ -1,6 +1,6 @@
 // Whist engine, event-sourced. No I/O, no mutation.
 //
-//   decide(state, command, rng) → Event      validates a request, emits a fact
+//   decide(state, command, rng) → Event[]   validates a request, emits facts
 //   evolve(state, event)        → State      folds a fact into a new state
 //   dispatch(game, command)     → Game       both, keeping the event log
 //   replay(events)              → Game       rebuilds state from the log alone
@@ -134,32 +134,35 @@ export function decide(
 	match: Match | null,
 	command: Command,
 	rng: () => number = Math.random,
-): Event {
+): Event[] {
 	switch (command.type) {
 		case "startMatch": {
 			if (match) throw new Error("match already started");
 			checkConfig(command.config);
-			return {
-				type: "matchStarted",
-				config: command.config,
-				dealer: command.dealer ?? 0,
-			};
+			return [
+				{
+					type: "matchStarted",
+					config: command.config,
+					dealer: command.dealer ?? 0,
+				},
+			];
 		}
 		case "dealHand": {
 			if (!match) throw new Error("no match");
 			if (match.winner !== null) throw new Error("match is over");
-			if (match.hand && !match.hand.done)
-				throw new Error("hand already in progress");
+			if (match.hand) throw new Error("hand already in progress");
 			const deck = shuffle(makeDeck(), rng);
-			return {
-				type: "handDealt",
-				hands: dealHands(deck, match.dealer),
-				trump: chooseTrump(deck, match.config, match.handsPlayed),
-			};
+			return [
+				{
+					type: "handDealt",
+					hands: dealHands(deck, match.dealer),
+					trump: chooseTrump(deck, match.config, match.handsPlayed),
+				},
+			];
 		}
 		case "playCard": {
 			const hand = match?.hand;
-			if (!hand || hand.done) throw new Error("no hand in progress");
+			if (!hand) throw new Error("no hand in progress");
 			if (command.seat !== hand.turn)
 				throw new Error(`not seat ${command.seat}'s turn`);
 			const card = hand.hands[command.seat].find((c) =>
@@ -168,7 +171,13 @@ export function decide(
 			if (!card) throw new Error("card not in hand");
 			if (!legalPlays(hand, command.seat).includes(card))
 				throw new Error("must follow suit");
-			return { type: "cardPlayed", seat: command.seat, card };
+			const played: Event = { type: "cardPlayed", seat: command.seat, card };
+			// Still holding one card means the card being played is the last of the hand.
+			const cardsHeld = SEATS.reduce<number>(
+				(n, s) => n + hand.hands[s].length,
+				0,
+			);
+			return cardsHeld === 1 ? [played, { type: "handScored" }] : [played];
 		}
 	}
 }
@@ -187,6 +196,7 @@ export function evolve(match: Match | null, event: Event): Match {
 				gamesWon: [0, 0],
 				stakes: [0, 0],
 				winner: null,
+				lastTrick: null,
 				hand: null,
 			};
 		case "handDealt": {
@@ -197,9 +207,7 @@ export function evolve(match: Match | null, event: Event): Match {
 				honours: countHonours(event.hands, event.trump),
 				turn: leftOf(match.dealer),
 				trick: [],
-				lastTrick: null,
 				tricks: [0, 0],
-				done: false,
 			};
 			return { ...match, hand };
 		}
@@ -207,6 +215,11 @@ export function evolve(match: Match | null, event: Event): Match {
 			const hand = match?.hand;
 			if (!match || !hand) throw new Error("no hand in progress");
 			return takeTurn(match, hand, event.seat, event.card);
+		}
+		case "handScored": {
+			const hand = match?.hand;
+			if (!match || !hand) throw new Error("no hand in progress");
+			return finishHand(match, hand);
 		}
 	}
 }
@@ -233,17 +246,11 @@ function takeTurn(
 	const tricks = forSides(
 		(side) => hand.tricks[side] + (sideOf(winner.seat) === side ? 1 : 0),
 	);
-	const done = SEATS.every((s) => hands[s].length === 0);
-	const next: ActiveHand = {
-		...hand,
-		hands,
-		trick: [],
+	return {
+		...match,
 		lastTrick: trick,
-		tricks,
-		turn: winner.seat,
-		done,
+		hand: { ...hand, hands, trick: [], tricks, turn: winner.seat },
 	};
-	return done ? finishHand(match, next) : { ...match, hand: next };
 }
 
 // First six tricks score nothing; each trick beyond six is an odd trick.
@@ -260,7 +267,7 @@ function finishHand(match: Match, hand: ActiveHand): Match {
 	);
 	const scored: Match = {
 		...match,
-		hand,
+		hand: null,
 		handsPlayed: match.handsPlayed + 1,
 		dealer: leftOf(match.dealer),
 		gameTricks: forSides((side) => match.gameTricks[side] + odd[side]),
@@ -313,10 +320,13 @@ export function dispatch(
 	command: Command,
 	rng?: () => number,
 ): Game {
-	const event = decide(game.state, command, rng);
+	const events = decide(game.state, command, rng);
 	return {
-		events: [...game.events, event],
-		state: evolve(game.state, event),
+		events: [...game.events, ...events],
+		state: events.reduce<Match | null>(
+			(state, event) => evolve(state, event),
+			game.state,
+		),
 	};
 }
 
@@ -334,30 +344,29 @@ export function replay(events: readonly Event[]): Game {
 
 export function view(match: Match, seat: Seat): View {
 	const hand = match.hand;
-	const turnActive = hand !== null && !hand.done;
 	return {
 		seat,
 		dealer: match.dealer,
 		trump: hand?.trump ?? null,
-		turn: turnActive ? hand.turn : null,
+		turn: hand?.turn ?? null,
 		handsPlayed: match.handsPlayed,
 		config: match.config,
 		you: {
 			cards: hand?.hands[seat] ?? [],
-			legal: turnActive && hand.turn === seat ? legalPlays(hand, seat) : [],
+			legal: hand !== null && hand.turn === seat ? legalPlays(hand, seat) : [],
 		},
 		opponents: SEATS.filter((s) => s !== seat).map((s) => ({
 			seat: s,
 			count: hand?.hands[s].length ?? 0,
 		})),
 		trick: hand?.trick ?? [],
-		lastTrick: hand?.lastTrick ?? null,
+		lastTrick: match.lastTrick,
 		tricks: hand?.tricks ?? [0, 0],
 		points: match.points,
 		gameTricks: match.gameTricks,
 		gamesWon: match.gamesWon,
 		stakes: match.stakes,
 		winner: match.winner,
-		handOver: !turnActive,
+		handOver: hand === null,
 	};
 }
