@@ -85,3 +85,21 @@
 .link {
 	color: var(--accent-text);
 }
+
+.botRow {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	min-height: 44px;
+}
+
+.select {
+	min-height: 44px;
+	padding: 0 0.5rem;
+	border: 2px solid var(--border);
+	border-radius: 0.5rem;
+	background: var(--surface);
+	color: var(--page-fg);
+	font: inherit;
+}

@@ -282,3 +282,26 @@ export const BOTS: Record<BotLevel, Bot> = {
 
 // The level games use until the player can choose one.
 export const DEFAULT_BOT_LEVEL: BotLevel = "heuristic";
+
+// The bot level for each seat. Only seats played by bots are read.
+export type BotPlan = Readonly<Record<Seat, BotLevel>>;
+export const DEFAULT_BOT_PLAN: BotPlan = {
+	0: DEFAULT_BOT_LEVEL,
+	1: DEFAULT_BOT_LEVEL,
+	2: DEFAULT_BOT_LEVEL,
+	3: DEFAULT_BOT_LEVEL,
+};
+
+export const isBotLevel = (v: unknown): v is BotLevel =>
+	typeof v === "string" && Object.hasOwn(BOTS, v);
+
+// Reads a stored or submitted plan. Any seat without a known level keeps the default.
+export function parseBotPlan(v: unknown): BotPlan {
+	const plan: Record<Seat, BotLevel> = { ...DEFAULT_BOT_PLAN };
+	if (typeof v !== "object" || v === null) return plan;
+	for (const seat of [0, 1, 2, 3] as const) {
+		const level = (v as Record<string, unknown>)[seat];
+		if (isBotLevel(level)) plan[seat] = level;
+	}
+	return plan;
+}

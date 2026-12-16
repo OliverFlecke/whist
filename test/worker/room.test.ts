@@ -62,6 +62,17 @@ describe("emptyRoom", () => {
 });
 
 describe("encodeRoom and decodeRoom", () => {
+	it("keeps the bot level of each seat", () => {
+		const bots = {
+			0: "heuristic",
+			1: "search",
+			2: "cautious",
+			3: "tracker",
+		} as const;
+		const room = emptyRoom("modern-short", bots);
+		expect(decodeRoom(encodeRoom(room)).bots).toEqual(bots);
+	});
+
 	it("rebuilds the same game and per-seat views from the stored form", () => {
 		const room = playedRoom();
 		const decoded = decodeRoom(encodeRoom(room));
@@ -77,7 +88,12 @@ describe("encodeRoom and decodeRoom", () => {
 
 	it("stores the preset, players and events, not the derived state", () => {
 		const stored = JSON.parse(encodeRoom(playedRoom()));
-		expect(Object.keys(stored)).toEqual(["preset", "players", "events"]);
+		expect(Object.keys(stored)).toEqual([
+			"preset",
+			"bots",
+			"players",
+			"events",
+		]);
 	});
 
 	it.each<

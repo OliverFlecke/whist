@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_BOT_PLAN } from "../../src/bots.js";
 import { legalPlays } from "../../src/engine.js";
 import {
 	type GameAction,
@@ -167,9 +168,23 @@ describe("restore", () => {
 		const restored = gameReducer(initialGameState(), {
 			type: "restore",
 			events: saved,
+			bots: DEFAULT_BOT_PLAN,
 		});
 		expect(restored.game.events).toEqual(saved);
 		expect(must(restored.game.state).dealer).toBe(must(s.game.state).dealer);
 		expect(must(restored.game.state).hand).not.toBeNull();
+	});
+});
+
+describe("bot plan", () => {
+	it("keeps the chosen level for each seat", () => {
+		const bots = { ...DEFAULT_BOT_PLAN, 1: "cautious" as const };
+		const s = gameReducer(initialGameState(), {
+			type: "start",
+			preset: "modern-short",
+			rng: seeded(1),
+			bots,
+		});
+		expect(s.bots).toEqual(bots);
 	});
 });

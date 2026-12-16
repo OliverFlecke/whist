@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useReducer, useState } from "react";
+import type { BotPlan } from "../bots.js";
 import { trickWinner, view } from "../engine.js";
 import type { PresetName, Seat, Suit } from "../types.js";
 import { DealAnimation } from "./DealAnimation.js";
@@ -14,7 +15,7 @@ import { NewGame } from "./NewGame.js";
 import { ReviewTrick } from "./ReviewTrick.js";
 import { canReviewLastTrick } from "./reviewRule.js";
 import { StartingPlayer } from "./StartingPlayer.js";
-import { loadSavedEvents, saveEvents } from "./savedGame.js";
+import { loadSavedGame, saveGame } from "./savedGame.js";
 import { dealerFor, randomSeat } from "./starter.js";
 import { Table } from "./Table.js";
 import { useAnnouncements } from "./useAnnouncements.js";
@@ -31,13 +32,14 @@ export function GameScreen() {
 	// The save waits for ready, so the empty first state never overwrites what was stored.
 	const [ready, setReady] = useState(false);
 	useEffect(() => {
-		const events = loadSavedEvents(window.localStorage);
-		if (events) dispatch({ type: "restore", events });
+		const saved = loadSavedGame(window.localStorage);
+		if (saved)
+			dispatch({ type: "restore", events: saved.events, bots: saved.bots });
 		setReady(true);
 	}, []);
 	useEffect(() => {
-		if (ready) saveEvents(window.localStorage, state.game.events);
-	}, [ready, state.game.events]);
+		if (ready) saveGame(window.localStorage, state.game.events, state.bots);
+	}, [ready, state.game.events, state.bots]);
 	// The deal animation runs over the table; the bots wait until the cards have landed.
 	const [dealing, setDealing] = useState(false);
 	const finishDealing = useCallback(() => setDealing(false), []);
@@ -47,25 +49,27 @@ export function GameScreen() {
 	const [pending, setPending] = useState<{
 		preset: PresetName;
 		leader: Seat;
+		bots: BotPlan;
 	} | null>(null);
 	const startMatch = useCallback(
-		(preset: PresetName, leader: Seat) =>
+		(preset: PresetName, leader: Seat, bots: BotPlan) =>
 			dispatch({
 				type: "start",
 				preset,
 				rng: Math.random,
 				dealer: dealerFor(leader),
+				bots,
 			}),
 		[],
 	);
-	const startGame = (preset: PresetName) => {
+	const startGame = (preset: PresetName, bots: BotPlan) => {
 		const leader = randomSeat();
-		if (prefersReducedMotion()) startMatch(preset, leader);
-		else setPending({ preset, leader });
+		if (prefersReducedMotion()) startMatch(preset, leader, bots);
+		else setPending({ preset, leader, bots });
 	};
 	const finishSpinner = useCallback(() => {
 		if (pending !== null) {
-			startMatch(pending.preset, pending.leader);
+			startMatch(pending.preset, pending.leader, pending.bots);
 			setPending(null);
 			setDealing(true);
 		}

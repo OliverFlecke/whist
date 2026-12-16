@@ -1,5 +1,5 @@
 // Singleplayer state: the engine game plus what the UI needs on top. Pure; rng comes in with the action.
-import { BOTS, DEFAULT_BOT_LEVEL } from "../bots.js";
+import { BOTS, type BotPlan, DEFAULT_BOT_PLAN } from "../bots.js";
 import { dispatch, emptyGame, type Game, replay, view } from "../engine.js";
 import { resolveConfig } from "../rules.js";
 import type { Card, Event, PresetName, Seat, Trick } from "../types.js";
@@ -8,20 +8,33 @@ export type GameState = {
 	readonly game: Game;
 	readonly viewer: Seat;
 	readonly shownTrick: Trick | null; // last completed trick, kept until the UI sends resetTrick
+	readonly bots: BotPlan; // the level each bot seat plays
 	readonly error: string | null;
 };
 
 export type GameAction =
-	| { type: "start"; preset: PresetName; rng: () => number; dealer?: Seat }
+	| {
+			type: "start";
+			preset: PresetName;
+			rng: () => number;
+			dealer?: Seat;
+			bots?: BotPlan;
+	  }
 	| { type: "play"; card: Card }
 	| { type: "botTick"; rng: () => number }
 	| { type: "nextHand"; rng: () => number }
 	| { type: "resetTrick" }
 	| { type: "reset" }
-	| { type: "restore"; events: readonly Event[] };
+	| { type: "restore"; events: readonly Event[]; bots: BotPlan };
 
 export function initialGameState(): GameState {
-	return { game: emptyGame, viewer: 0, shownTrick: null, error: null };
+	return {
+		game: emptyGame,
+		viewer: 0,
+		shownTrick: null,
+		bots: DEFAULT_BOT_PLAN,
+		error: null,
+	};
 }
 
 // Runs one engine step. An engine error becomes state.error and leaves the game untouched.
@@ -46,16 +59,18 @@ function runEngine(state: GameState, step: (game: Game) => Game): GameState {
 export function gameReducer(state: GameState, action: GameAction): GameState {
 	switch (action.type) {
 		case "start":
-			return runEngine({ ...state, shownTrick: null }, () =>
-				dispatch(
-					dispatch(emptyGame, {
-						type: "startMatch",
-						config: resolveConfig(action.preset),
-						dealer: action.dealer,
-					}),
-					{ type: "dealHand" },
-					action.rng,
-				),
+			return runEngine(
+				{ ...state, shownTrick: null, bots: action.bots ?? DEFAULT_BOT_PLAN },
+				() =>
+					dispatch(
+						dispatch(emptyGame, {
+							type: "startMatch",
+							config: resolveConfig(action.preset),
+							dealer: action.dealer,
+						}),
+						{ type: "dealHand" },
+						action.rng,
+					),
 			);
 		case "play":
 			return runEngine(state, (game) =>
@@ -74,7 +89,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 				dispatch(game, {
 					type: "playCard",
 					seat: hand.turn,
-					card: BOTS[DEFAULT_BOT_LEVEL].choose(
+					card: BOTS[state.bots[hand.turn]].choose(
 						view(match, hand.turn),
 						action.rng,
 					),
@@ -86,8 +101,12 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 				dispatch(game, { type: "dealHand" }, action.rng),
 			);
 		case "restore":
-			// The events come from savedGame.loadSavedEvents, which checks they replay to a viewable game.
-			return { ...initialGameState(), game: replay(action.events) };
+			// The events come from savedGame.loadSavedGame, which checks they replay to a viewable game.
+			return {
+				...initialGameState(),
+				game: replay(action.events),
+				bots: action.bots,
+			};
 		case "resetTrick":
 			return { ...state, shownTrick: null };
 		case "reset":

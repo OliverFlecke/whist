@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import type { BotPlan } from "../bots.js";
 import { view } from "../engine.js";
 import type { PresetName, Seat } from "../types.js";
 import { parseClientFrame, type ServerMessage } from "./protocol.js";
@@ -30,8 +31,8 @@ export class GameRoom extends DurableObject {
 	}
 
 	// Creates the room only if none exists yet.
-	createRoom(preset: PresetName): void {
-		if (!this.loadRoom()) this.saveRoom(emptyRoom(preset));
+	createRoom(preset: PresetName, bots: BotPlan): void {
+		if (!this.loadRoom()) this.saveRoom(emptyRoom(preset, bots));
 	}
 
 	async fetch(request: Request): Promise<Response> {

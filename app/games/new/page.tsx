@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import type { BotPlan } from "../../../src/bots.js";
 import type { PresetName } from "../../../src/types.js";
 import { NewGame } from "../../../src/ui/NewGame.js";
 
@@ -10,11 +11,11 @@ export default function NewGamePage() {
 	const router = useRouter();
 	const [error, setError] = useState<string | null>(null);
 
-	const create = async (preset: PresetName) => {
+	const create = async (preset: PresetName, bots: BotPlan) => {
 		const res = await fetch("/api/games", {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ preset }),
+			body: JSON.stringify({ preset, bots }),
 		});
 		const body: unknown = await res.json().catch(() => null);
 		const code =
@@ -30,7 +31,7 @@ export default function NewGamePage() {
 
 	return (
 		<main>
-			<NewGame onStart={(preset) => void create(preset)} />
+			<NewGame onStart={(preset, bots) => void create(preset, bots)} />
 			{error === null ? null : <p role="alert">{error}</p>}
 		</main>
 	);

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { BOTS, type BotLevel, knownVoids, sampleHands } from "../src/bots.js";
+import {
+	BOTS,
+	type BotLevel,
+	knownVoids,
+	parseBotPlan,
+	sampleHands,
+} from "../src/bots.js";
 import { dispatch, emptyGame, view } from "../src/engine.js";
 import { resolveConfig } from "../src/rules.js";
 import type { Card, Match, Seat, View } from "../src/types.js";
@@ -198,5 +204,15 @@ describe("bots", () => {
 			for (const { seat: s, suit } of voids)
 				expect(hands[s].some((c) => c.suit === suit)).toBe(false);
 		}
+	});
+
+	it("parseBotPlan keeps known levels and defaults the rest", () => {
+		expect(parseBotPlan({ 1: "search", 2: "bogus", 3: 7 })).toEqual({
+			0: "heuristic",
+			1: "search",
+			2: "heuristic",
+			3: "heuristic",
+		});
+		expect(parseBotPlan(null)[1]).toBe("heuristic");
 	});
 });

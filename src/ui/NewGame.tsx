@@ -1,16 +1,31 @@
 import { useState } from "react";
-import type { PresetName } from "../types.js";
+import {
+	BOTS,
+	type BotLevel,
+	type BotPlan,
+	DEFAULT_BOT_PLAN,
+} from "../bots.js";
+import type { PresetName, Seat } from "../types.js";
 import { Button } from "./Button.js";
 import styles from "./NewGame.module.css";
 import { PRESET_LABELS, PRESET_NAMES, presetSummary } from "./presetSummary.js";
 
-// Pick a preset, then start. The choice lives here until Start is pressed.
+// The three seats that the bots play when the viewer sits at seat 0: left, across, right.
+const OPPONENTS: readonly { seat: Seat; label: string }[] = [
+	{ seat: 1, label: "Left" },
+	{ seat: 2, label: "Across" },
+	{ seat: 3, label: "Right" },
+];
+const LEVELS = Object.keys(BOTS) as BotLevel[];
+
+// Pick a preset and a bot level for each opponent, then start. The choices live here until Start is pressed.
 export function NewGame({
 	onStart,
 }: {
-	onStart: (preset: PresetName) => void;
+	onStart: (preset: PresetName, bots: BotPlan) => void;
 }) {
 	const [preset, setPreset] = useState<PresetName>("modern-short");
+	const [bots, setBots] = useState<BotPlan>(DEFAULT_BOT_PLAN);
 	return (
 		<section className={styles.page}>
 			<h1 className={styles.heading}>New game</h1>
@@ -35,8 +50,29 @@ export function NewGame({
 					))}
 				</ul>
 			</fieldset>
+			<fieldset className={styles.fieldset}>
+				<legend className={styles.legend}>Opponents</legend>
+				{OPPONENTS.map(({ seat, label }) => (
+					<label key={seat} className={styles.botRow}>
+						<span>{label}</span>
+						<select
+							className={styles.select}
+							value={bots[seat]}
+							onChange={(event) =>
+								setBots({ ...bots, [seat]: event.target.value as BotLevel })
+							}
+						>
+							{LEVELS.map((level) => (
+								<option key={level} value={level}>
+									{BOTS[level].label}
+								</option>
+							))}
+						</select>
+					</label>
+				))}
+			</fieldset>
 			<div className={styles.actions}>
-				<Button onClick={() => onStart(preset)}>Start</Button>
+				<Button onClick={() => onStart(preset, bots)}>Start</Button>
 				<a className={styles.link} href="/rules">
 					How to play
 				</a>

@@ -1,5 +1,5 @@
 // Room state: the preset, who holds each seat, and the engine game. No Cloudflare imports, so it runs under plain Vitest. GameRoom persists it.
-import { BOTS, DEFAULT_BOT_LEVEL } from "../bots.js";
+import { BOTS, type BotPlan, DEFAULT_BOT_PLAN, parseBotPlan } from "../bots.js";
 import { dispatch, emptyGame, type Game, replay, view } from "../engine.js";
 import { PRESETS, resolveConfig } from "../rules.js";
 import type { Command, Event, PresetName, Seat } from "../types.js";
@@ -13,13 +13,18 @@ export type Slot = {
 
 export type Room = {
 	readonly preset: PresetName;
+	readonly bots: BotPlan; // the level each bot seat plays
 	readonly players: readonly (Slot | null)[]; // indexed by Seat
 	readonly game: Game;
 };
 
-export function emptyRoom(preset: PresetName): Room {
+export function emptyRoom(
+	preset: PresetName,
+	bots: BotPlan = DEFAULT_BOT_PLAN,
+): Room {
 	return {
 		preset,
+		bots,
 		players: [null, null, null, null],
 		game: dispatch(emptyGame, {
 			type: "startMatch",
@@ -32,6 +37,7 @@ export function emptyRoom(preset: PresetName): Room {
 export function encodeRoom(room: Room): string {
 	return JSON.stringify({
 		preset: room.preset,
+		bots: room.bots,
 		players: room.players,
 		events: room.game.events,
 	});
@@ -41,7 +47,7 @@ export function encodeRoom(room: Room): string {
 export function decodeRoom(raw: string): Room {
 	const data: unknown = JSON.parse(raw);
 	if (!isRecord(data)) throw new Error("stored room is not an object");
-	const { preset, players, events } = data;
+	const { preset, players, events, bots } = data;
 	if (!isPresetName(preset))
 		throw new Error("stored room has an unknown preset");
 	if (
@@ -52,7 +58,7 @@ export function decodeRoom(raw: string): Room {
 		throw new Error("stored room has bad players");
 	if (!Array.isArray(events) || !events.every(isEvent))
 		throw new Error("stored room has bad events");
-	return { preset, players, game: replay(events) };
+	return { preset, bots: parseBotPlan(bots), players, game: replay(events) };
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -222,7 +228,7 @@ export function botStep(room: Room, rng: () => number): Room | null {
 	const hand = match?.hand;
 	if (!match || !hand || !isBotTurn(room)) return null;
 	try {
-		const card = BOTS[DEFAULT_BOT_LEVEL].choose(view(match, hand.turn), rng);
+		const card = BOTS[room.bots[hand.turn]].choose(view(match, hand.turn), rng);
 		return {
 			...room,
 			game: dispatch(room.game, { type: "playCard", seat: hand.turn, card }),
