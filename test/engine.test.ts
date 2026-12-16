@@ -142,6 +142,7 @@ describe("tricks", () => {
 			trick: [{ seat: 0 as const, card: must(hands[1][0]) }],
 			lastTrick: null,
 			tricks: [0, 0] as const,
+			played: [],
 		};
 		const led = must(hand.trick[0]).card.suit;
 		const legal = legalPlays(hand, 2);

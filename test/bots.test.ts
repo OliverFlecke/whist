@@ -32,7 +32,7 @@ function playHand(level: BotLevel, seed: number): Match {
 }
 
 describe("bots", () => {
-	it.each(["random", "heuristic"] as const)(
+	it.each(["random", "heuristic", "tracker"] as const)(
 		"%s plays a full hand with only legal cards",
 		(level) => {
 			const match = playHand(level, 7);
@@ -41,7 +41,12 @@ describe("bots", () => {
 	);
 
 	// Builds a view for one bot's turn from a real deal, replacing the table.
-	function turnView(seat: Seat, trick: View["trick"], legal: Card[]): View {
+	function turnView(
+		seat: Seat,
+		trick: View["trick"],
+		legal: Card[],
+		played: Card[] = [],
+	): View {
 		const match = playHand("random", 3);
 		const base = view(match, seat);
 		return {
@@ -49,6 +54,7 @@ describe("bots", () => {
 			trump: "hearts",
 			turn: seat,
 			trick,
+			played,
 			you: { cards: legal, legal },
 		};
 	}
@@ -85,6 +91,23 @@ describe("bots", () => {
 		expect(BOTS.heuristic.choose(v, seeded(1))).toEqual({
 			suit: "hearts",
 			rank: 9,
+		});
+	});
+
+	it("tracker leads a master card that nothing outstanding can beat", () => {
+		// The A♣ is already played, so the K♣ can't be beaten. The heuristic would lead the 4♦.
+		const legal: Card[] = [
+			{ suit: "clubs", rank: 13 },
+			{ suit: "diamonds", rank: 4 },
+		];
+		const v = turnView(0, [], legal, [{ suit: "clubs", rank: 14 }]);
+		expect(BOTS.tracker.choose(v, seeded(1))).toEqual({
+			suit: "clubs",
+			rank: 13,
+		});
+		expect(BOTS.heuristic.choose(v, seeded(1))).toEqual({
+			suit: "diamonds",
+			rank: 4,
 		});
 	});
 });
