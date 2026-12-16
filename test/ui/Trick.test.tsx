@@ -42,6 +42,36 @@ describe("Trick", () => {
 		}
 	});
 
+	it("marks only the slots that have a play, for the entry animation", () => {
+		const plays: Play[] = [{ seat: 3, card: { suit: "clubs", rank: 9 } }];
+		const html = renderToStaticMarkup(<Trick plays={plays} viewer={0} />);
+		// Viewer 0: seat 3 is on the right.
+		expect(slotMarkup(html, "right")).toContain("played");
+		expect(slotMarkup(html, "bottom")).not.toContain("played");
+		expect(slotMarkup(html, "left")).not.toContain("played");
+		expect(slotMarkup(html, "top")).not.toContain("played");
+	});
+
+	it("sweeps the trick toward the winner's position once it is complete", () => {
+		const plays: Play[] = [
+			{ seat: 0, card: { suit: "hearts", rank: 2 } },
+			{ seat: 1, card: { suit: "hearts", rank: 3 } },
+			{ seat: 2, card: { suit: "hearts", rank: 4 } },
+			{ seat: 3, card: { suit: "spades", rank: 14 } },
+		];
+		// Viewer 0: seat 3 is on the right.
+		const html = renderToStaticMarkup(
+			<Trick plays={plays} viewer={0} winner={3} />,
+		);
+		expect(html.slice(0, html.indexOf(">"))).toContain("sweep-right");
+		expect(html.slice(0, html.indexOf(">"))).not.toContain("sweep-top");
+	});
+
+	it("does not sweep without a winner", () => {
+		const html = renderToStaticMarkup(<Trick plays={[]} viewer={0} />);
+		expect(html.slice(0, html.indexOf(">"))).not.toContain("sweep-");
+	});
+
 	it("renders one slot per table position for every viewer", () => {
 		const viewers: Seat[] = [0, 1, 2, 3];
 		for (const viewer of viewers) {

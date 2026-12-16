@@ -1,8 +1,8 @@
 "use client";
 
-import { useReducer } from "react";
-import { view } from "../engine.js";
-import type { PresetName } from "../types.js";
+import { useReducer, useState } from "react";
+import { trickWinner, view } from "../engine.js";
+import type { PresetName, Suit } from "../types.js";
 import { gameReducer, initialGameState } from "./gameReducer.js";
 import { HandEnd } from "./HandEnd.js";
 import { LiveRegion } from "./LiveRegion.js";
@@ -28,6 +28,9 @@ export function GameScreen() {
 
 	const match = state.game.state;
 	const v = match === null ? null : view(match, state.viewer);
+	// The view drops the trump when the hand ends, but the last trick still needs it to find its winner.
+	const [lastTrump, setLastTrump] = useState<Suit | null>(null);
+	if (v?.trump && v.trump !== lastTrump) setLastTrump(v.trump);
 	const messages = useAnnouncements(v);
 	if (v === null) {
 		return (
@@ -38,10 +41,16 @@ export function GameScreen() {
 		);
 	}
 
+	const shown = state.shownTrick;
+	const winner =
+		shown === null || lastTrump === null
+			? undefined
+			: trickWinner(shown, lastTrump).seat;
 	return (
 		<>
 			<Table
-				view={{ ...v, trick: state.shownTrick ?? v.trick }}
+				view={{ ...v, trick: shown ?? v.trick }}
+				winner={winner}
 				onPlay={(card) => dispatch({ type: "play", card })}
 			/>
 			<HandEnd

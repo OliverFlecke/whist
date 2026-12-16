@@ -33,3 +33,68 @@
 .right {
 	grid-area: right;
 }
+
+/* Motion only when the user has not asked for reduced motion. A played card slides in from its player's side. The sweep holds 400 ms, then slides 600 ms and fades: it ends at TRICK_PAUSE_MS (scheduler.ts), when the trick clears. */
+@media (prefers-reduced-motion: no-preference) {
+	.bottom {
+		--from-x: 0;
+		--from-y: 4rem;
+	}
+
+	.left {
+		--from-x: -4rem;
+		--from-y: 0;
+	}
+
+	.top {
+		--from-x: 0;
+		--from-y: -4rem;
+	}
+
+	.right {
+		--from-x: 4rem;
+		--from-y: 0;
+	}
+
+	.played {
+		animation: enter 250ms ease-out both;
+	}
+
+	.sweep-bottom {
+		--sweep-x: 0;
+		--sweep-y: 8rem;
+		animation: sweep 600ms ease-in 400ms both;
+	}
+
+	.sweep-left {
+		--sweep-x: -8rem;
+		--sweep-y: 0;
+		animation: sweep 600ms ease-in 400ms both;
+	}
+
+	.sweep-top {
+		--sweep-x: 0;
+		--sweep-y: -8rem;
+		animation: sweep 600ms ease-in 400ms both;
+	}
+
+	.sweep-right {
+		--sweep-x: 8rem;
+		--sweep-y: 0;
+		animation: sweep 600ms ease-in 400ms both;
+	}
+
+	@keyframes enter {
+		from {
+			opacity: 0;
+			transform: translate(var(--from-x), var(--from-y));
+		}
+	}
+
+	@keyframes sweep {
+		to {
+			opacity: 0;
+			transform: translate(var(--sweep-x), var(--sweep-y));
+		}
+	}
+}

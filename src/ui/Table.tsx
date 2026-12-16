@@ -7,15 +7,17 @@ import { Trick } from "./Trick.js";
 import { TrumpIndicator } from "./TrumpIndicator.js";
 
 // The viewer sits at the bottom and sees its own cards; opponents show only card backs.
-// onPlay makes the viewer's legal cards clickable.
+// onPlay makes the viewer's legal cards clickable. winner is the seat that took the trick on the table, set once it is complete.
 export function Table({
 	view,
 	names,
 	onPlay,
+	winner,
 }: {
 	view: View;
 	names?: readonly [string, string, string, string];
 	onPlay?: (card: Card) => void;
+	winner?: SeatIndex;
 }) {
 	const seats = seatsFor(view.seat);
 	const nameOf = (seat: SeatIndex): string =>
@@ -59,7 +61,7 @@ export function Table({
 				/>
 			</div>
 			<div className={styles.center}>
-				<Trick plays={view.trick} viewer={view.seat} />
+				<Trick plays={view.trick} viewer={view.seat} winner={winner} />
 				<TrumpIndicator trump={view.trump} />
 			</div>
 			<div className={styles.score}>
