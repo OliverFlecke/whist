@@ -10,6 +10,7 @@ import {
 	decodeRoom,
 	emptyRoom,
 	encodeRoom,
+	lobbyOf,
 	NO_CONNECTION,
 	type Outcome,
 	type Room,
@@ -603,5 +604,48 @@ describe("applyIntent: no seat", () => {
 		expect(errorOf(applyIntent(fullRoom(), NO_CONNECTION, intent))).toBe(
 			"join the room first",
 		);
+	});
+});
+
+describe("lobbyOf", () => {
+	it("lists each seat's name and bot flag, and the host as the lowest occupied seat", () => {
+		const room: Room = {
+			...emptyRoom("modern-short"),
+			players: [
+				null,
+				{ token: "t-ada", name: "Ada", isBot: false },
+				{ token: "", name: "Bot", isBot: true },
+				null,
+			],
+		};
+		expect(lobbyOf(room)).toEqual({
+			seats: [
+				null,
+				{ name: "Ada", isBot: false },
+				{ name: "Bot", isBot: true },
+				null,
+			],
+			host: 1,
+			started: false,
+		});
+	});
+
+	it("has no host and no seats in an empty room", () => {
+		expect(lobbyOf(emptyRoom("modern-short"))).toEqual({
+			seats: [null, null, null, null],
+			host: null,
+			started: false,
+		});
+	});
+
+	it("reports started once a hand has been dealt", () => {
+		expect(lobbyOf(playedRoom()).started).toBe(true);
+	});
+
+	it("never includes a token", () => {
+		const json = JSON.stringify(lobbyOf(playedRoom()));
+		expect(json).not.toContain("t-ada");
+		expect(json).not.toContain("t-bot");
+		expect(json).not.toContain("token");
 	});
 });

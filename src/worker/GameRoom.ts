@@ -10,6 +10,7 @@ import {
 	emptyRoom,
 	encodeRoom,
 	isBotTurn,
+	lobbyOf,
 	NO_CONNECTION,
 	type Room,
 	seatOf,
@@ -64,6 +65,7 @@ export class GameRoom extends DurableObject {
 		}
 		this.saveRoom(result.room);
 		ws.serializeAttachment(result.connection);
+		this.broadcastLobby(result.room);
 		this.broadcastViews(result.room);
 		await this.scheduleBotTurn(result.room);
 	}
@@ -75,6 +77,7 @@ export class GameRoom extends DurableObject {
 		const next = botStep(room, Math.random);
 		if (!next) return;
 		this.saveRoom(next);
+		this.broadcastLobby(next);
 		this.broadcastViews(next);
 		await this.scheduleBotTurn(next);
 	}
@@ -84,6 +87,11 @@ export class GameRoom extends DurableObject {
 		if (isBotTurn(room)) {
 			await this.ctx.storage.setAlarm(Date.now() + BOT_DELAY_MS);
 		}
+	}
+
+	private broadcastLobby(room: Room): void {
+		const message: ServerMessage = { type: "lobby", lobby: lobbyOf(room) };
+		for (const socket of this.ctx.getWebSockets()) this.send(socket, message);
 	}
 
 	private broadcastViews(room: Room): void {

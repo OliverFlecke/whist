@@ -1,0 +1,113 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useReducer, useState } from "react";
+import { connectRoom, type RoomConnection } from "../multiplayer/client.js";
+import {
+	initialMultiplayerState,
+	multiplayerReducer,
+} from "../multiplayer/reducer.js";
+import { getOrCreateToken } from "../multiplayer/token.js";
+import type { Seat } from "../types.js";
+import type { LobbySeat } from "../worker/protocol.js";
+import { HandEnd } from "./HandEnd.js";
+import { Table } from "./Table.js";
+
+const SEATS: readonly Seat[] = [0, 1, 2, 3];
+
+const seatLabel = (seat: LobbySeat | null): string =>
+	seat === null ? "Empty" : seat.isBot ? "Bot" : seat.name;
+
+// The room page. Asks for a name, joins over the socket, lists the seats until the host starts, then shows the table.
+export function GameLobby({ code }: { code: string }) {
+	const router = useRouter();
+	const [state, dispatch] = useReducer(
+		multiplayerReducer,
+		undefined,
+		initialMultiplayerState,
+	);
+	const [name, setName] = useState("");
+	const [connection, setConnection] = useState<RoomConnection | null>(null);
+
+	useEffect(() => () => connection?.close(), [connection]);
+
+	if (connection === null) {
+		return (
+			<main>
+				<form
+					onSubmit={(event) => {
+						event.preventDefault();
+						setConnection(
+							connectRoom({
+								code,
+								name: name.trim(),
+								token: getOrCreateToken(code),
+								dispatch,
+							}),
+						);
+					}}
+				>
+					<label>
+						Your name
+						<input
+							value={name}
+							maxLength={20}
+							onChange={(event) => setName(event.target.value)}
+						/>
+					</label>
+					<button type="submit" disabled={name.trim() === ""}>
+						Join
+					</button>
+				</form>
+			</main>
+		);
+	}
+
+	const { lobby, view, seat, error } = state;
+	const alert = error === null ? null : <p role="alert">{error}</p>;
+
+	if (lobby?.started && view) {
+		return (
+			<>
+				<Table
+					view={view}
+					onPlay={(card) => connection.send({ type: "play", card })}
+				/>
+				<HandEnd
+					view={view}
+					onNextHand={() => connection.send({ type: "next" })}
+					onNewGame={() => router.push("/games/new")}
+				/>
+				{alert}
+			</>
+		);
+	}
+
+	return (
+		<main>
+			<p>Room code: {code}</p>
+			<p>Share this link: {window.location.href}</p>
+			{lobby === null ? (
+				<p>Connecting…</p>
+			) : (
+				<ol>
+					{SEATS.map((s) => (
+						<li key={s}>
+							{seatLabel(lobby.seats[s])}
+							{s === seat ? " (you)" : ""}
+						</li>
+					))}
+				</ol>
+			)}
+			{seat !== null && lobby?.host === seat && (
+				<button
+					type="button"
+					onClick={() => connection.send({ type: "start" })}
+				>
+					Start
+				</button>
+			)}
+			{alert}
+		</main>
+	);
+}

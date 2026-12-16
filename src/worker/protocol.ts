@@ -1,5 +1,5 @@
 // Messages between a client and a GameRoom socket. No Cloudflare imports, so it runs under plain Vitest.
-import { type Card, RANKS, SUITS, type View } from "../types.js";
+import { type Card, RANKS, type Seat, SUITS, type View } from "../types.js";
 
 export type ClientMessage =
 	| { readonly type: "join"; readonly name: string; readonly token: string }
@@ -8,8 +8,17 @@ export type ClientMessage =
 	| { readonly type: "leave" }
 	| { readonly type: "start" };
 
+// Who holds each seat, by name and bot flag only. Sent to every socket, so it must never carry a token.
+export type LobbySeat = { readonly name: string; readonly isBot: boolean };
+export type Lobby = {
+	readonly seats: readonly (LobbySeat | null)[]; // indexed by Seat
+	readonly host: Seat | null;
+	readonly started: boolean; // true once a hand has been dealt
+};
+
 export type ServerMessage =
 	| { readonly type: "view"; readonly view: View }
+	| { readonly type: "lobby"; readonly lobby: Lobby }
 	| { readonly type: "error"; readonly message: string };
 
 const NAME_MAX = 20;

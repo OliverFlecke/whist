@@ -1,12 +1,13 @@
 // Client room state and the pure helpers around the socket. No DOM or WebSocket here, so it runs under plain Vitest.
 import type { Seat, View } from "../types.js";
-import type { ServerMessage } from "../worker/protocol.js";
+import type { Lobby, ServerMessage } from "../worker/protocol.js";
 
 export type MultiplayerState = {
 	readonly status: "connecting" | "open" | "closed";
 	readonly view: View | null; // last view from the server, kept across reconnects
 	readonly error: string | null;
 	readonly seat: Seat | null;
+	readonly lobby: Lobby | null; // last lobby from the server
 };
 
 export type MultiplayerAction =
@@ -15,7 +16,13 @@ export type MultiplayerAction =
 	| { type: "message"; message: ServerMessage };
 
 export function initialMultiplayerState(): MultiplayerState {
-	return { status: "connecting", view: null, error: null, seat: null };
+	return {
+		status: "connecting",
+		view: null,
+		error: null,
+		seat: null,
+		lobby: null,
+	};
 }
 
 export function multiplayerReducer(
@@ -29,9 +36,19 @@ export function multiplayerReducer(
 			return { ...state, status: "closed" };
 		case "message": {
 			const { message } = action;
-			return message.type === "view"
-				? { ...state, view: message.view, seat: message.view.seat, error: null }
-				: { ...state, error: message.message };
+			switch (message.type) {
+				case "view":
+					return {
+						...state,
+						view: message.view,
+						seat: message.view.seat,
+						error: null,
+					};
+				case "lobby":
+					return { ...state, lobby: message.lobby, error: null };
+				case "error":
+					return { ...state, error: message.message };
+			}
 		}
 	}
 }
@@ -41,6 +58,9 @@ export function parseServerMessage(raw: unknown): ServerMessage | null {
 	if (!isRecord(raw)) return null;
 	if (raw.type === "view" && isRecord(raw.view)) {
 		return { type: "view", view: raw.view as View };
+	}
+	if (raw.type === "lobby" && isLobby(raw.lobby)) {
+		return { type: "lobby", lobby: raw.lobby };
 	}
 	if (raw.type === "error" && typeof raw.message === "string") {
 		return { type: "error", message: raw.message };
@@ -68,3 +88,15 @@ export function nextDelay(attempt: number): number {
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
 	typeof v === "object" && v !== null && !Array.isArray(v);
+
+const HOST_VALUES: readonly unknown[] = [null, 0, 1, 2, 3];
+const isLobbySeat = (v: unknown): boolean =>
+	v === null ||
+	(isRecord(v) && typeof v.name === "string" && typeof v.isBot === "boolean");
+const isLobby = (v: unknown): v is Lobby =>
+	isRecord(v) &&
+	Array.isArray(v.seats) &&
+	v.seats.length === 4 &&
+	v.seats.every(isLobbySeat) &&
+	HOST_VALUES.includes(v.host) &&
+	typeof v.started === "boolean";

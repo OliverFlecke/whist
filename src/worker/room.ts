@@ -3,7 +3,7 @@ import { chooseCard } from "../bot.js";
 import { dispatch, emptyGame, type Game, replay } from "../engine.js";
 import { PRESETS, resolveConfig } from "../rules.js";
 import type { Command, Event, PresetName, Seat } from "../types.js";
-import type { ClientMessage } from "./protocol.js";
+import type { ClientMessage, Lobby } from "./protocol.js";
 
 export type Slot = {
 	readonly token: string;
@@ -140,6 +140,17 @@ export function applyIntent(
 // The host is the seat of the lowest occupied slot.
 const hostOf = (room: Room): Seat | undefined =>
 	SEATS.find((s) => room.players[s]);
+
+// What every socket may see before the match starts. Names and bot flags only, never tokens.
+export function lobbyOf(room: Room): Lobby {
+	return {
+		seats: room.players.map((p) =>
+			p === null ? null : { name: p.name, isBot: p.isBot },
+		),
+		host: hostOf(room) ?? null,
+		started: room.game.events.some((e) => e.type === "handDealt"),
+	};
+}
 
 // A token keeps its seat, even after start. Otherwise it takes an empty seat. A bot seat is not empty, so a new token is refused rather than taking it.
 function join(

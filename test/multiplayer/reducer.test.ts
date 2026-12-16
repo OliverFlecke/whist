@@ -12,6 +12,16 @@ import { fixtureView } from "../../src/ui/fixture.js";
 
 const view = fixtureView();
 const seat2View = { ...fixtureView(), seat: 2 as const };
+const lobby = {
+	seats: [
+		{ name: "Ada", isBot: false },
+		null,
+		{ name: "Bot", isBot: true },
+		null,
+	],
+	host: 0 as const,
+	started: false,
+};
 
 function run(
 	state: MultiplayerState,
@@ -27,6 +37,7 @@ describe("multiplayerReducer", () => {
 			view: null,
 			error: null,
 			seat: null,
+			lobby: null,
 		});
 	});
 
@@ -59,6 +70,17 @@ describe("multiplayerReducer", () => {
 		expect(state.error).toBeNull();
 	});
 
+	it("stores a lobby and keeps the view and seat", () => {
+		const state = run(
+			initialMultiplayerState(),
+			{ type: "message", message: { type: "view", view } },
+			{ type: "message", message: { type: "lobby", lobby } },
+		);
+		expect(state.lobby).toBe(lobby);
+		expect(state.view).toBe(view);
+		expect(state.seat).toBe(0);
+	});
+
 	it("stores an error and keeps the last view", () => {
 		const state = run(
 			initialMultiplayerState(),
@@ -75,6 +97,11 @@ describe("parseServerMessage", () => {
 	it.each<[string, unknown]>([
 		["a view frame", { type: "view", view }],
 		["an error frame", { type: "error", message: "room not found" }],
+		["a lobby frame", { type: "lobby", lobby }],
+		[
+			"a lobby frame with a started match",
+			{ type: "lobby", lobby: { ...lobby, host: null, started: true } },
+		],
 	])("accepts %s", (_, raw) => {
 		expect(parseServerMessage(raw)).toEqual(raw);
 	});
@@ -87,6 +114,26 @@ describe("parseServerMessage", () => {
 		["a view frame whose view is an array", { type: "view", view: [] }],
 		["an error frame without a message", { type: "error" }],
 		["an error frame with a non-string message", { type: "error", message: 3 }],
+		["a lobby frame without a lobby", { type: "lobby" }],
+		[
+			"a lobby frame with three seats",
+			{ type: "lobby", lobby: { ...lobby, seats: [null, null, null] } },
+		],
+		[
+			"a lobby seat without isBot",
+			{
+				type: "lobby",
+				lobby: { ...lobby, seats: [{ name: "Ada" }, null, null, null] },
+			},
+		],
+		[
+			"a lobby with a host out of range",
+			{ type: "lobby", lobby: { ...lobby, host: 4 } },
+		],
+		[
+			"a lobby without a started flag",
+			{ type: "lobby", lobby: { seats: lobby.seats, host: 0 } },
+		],
 		["null", null],
 		["a string", "view"],
 		["a number", 42],
