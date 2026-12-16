@@ -26,6 +26,9 @@ export function Table({
 		view.opponents.find((opponent) => opponent.seat === seat)?.count ?? 0;
 	return (
 		<div className={styles.table}>
+			<div className={styles.header}>
+				<TrumpIndicator trump={view.trump} />
+			</div>
 			<div className={styles.top}>
 				<Seat
 					name={nameOf(seats.top)}
@@ -62,7 +65,6 @@ export function Table({
 			</div>
 			<div className={styles.center}>
 				<Trick plays={view.trick} viewer={view.seat} winner={winner} />
-				<TrumpIndicator trump={view.trump} />
 			</div>
 			<div className={styles.score}>
 				<ScorePanel view={view} />
