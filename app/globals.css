@@ -1,8 +1,32 @@
+/* Theme colours. Light is the default; the dark values follow the browser's preference. */
 :root {
-	color-scheme: light;
-	background: #f8fafc;
-	color: #111827;
+	color-scheme: light dark;
+	--page-bg: #f8fafc;
+	--page-fg: #111827;
+	--surface: #fff;
+	--surface-alt: #eff6ff;
+	--border: #cbd5e1;
+	--border-strong: #94a3b8;
+	--muted: #475569;
+	--accent: #2563eb;
+	--accent-text: #1d4ed8;
+	background: var(--page-bg);
+	color: var(--page-fg);
 	font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--page-bg: #0f172a;
+		--page-fg: #f1f5f9;
+		--surface: #1e293b;
+		--surface-alt: #1e3a8a;
+		--border: #334155;
+		--border-strong: #64748b;
+		--muted: #94a3b8;
+		--accent: #60a5fa;
+		--accent-text: #93c5fd;
+	}
 }
 
 body {
