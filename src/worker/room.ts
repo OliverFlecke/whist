@@ -1,6 +1,12 @@
 // Room state: the preset, who holds each seat, and the engine game. No Cloudflare imports, so it runs under plain Vitest. GameRoom persists it.
-import { BOTS, type BotPlan, DEFAULT_BOT_PLAN, parseBotPlan } from "../bots.js";
-import { dispatch, emptyGame, type Game, replay, view } from "../engine.js";
+import {
+	BOTS,
+	type BotPlan,
+	botCommand,
+	DEFAULT_BOT_PLAN,
+	parseBotPlan,
+} from "../bots.js";
+import { dispatch, emptyGame, type Game, replay } from "../engine.js";
 import { PRESETS, resolveConfig } from "../rules.js";
 import type { Command, Event, PresetName, Seat } from "../types.js";
 import type { ClientMessage, Lobby } from "./protocol.js";
@@ -228,10 +234,15 @@ export function botStep(room: Room, rng: () => number): Room | null {
 	const hand = match?.hand;
 	if (!match || !hand || !isBotTurn(room)) return null;
 	try {
-		const card = BOTS[room.bots[hand.turn]].choose(view(match, hand.turn), rng);
+		const command = botCommand(
+			match,
+			hand.turn,
+			BOTS[room.bots[hand.turn]],
+			rng,
+		);
 		return {
 			...room,
-			game: dispatch(room.game, { type: "playCard", seat: hand.turn, card }),
+			game: dispatch(room.game, command, rng),
 		};
 	} catch {
 		return null;

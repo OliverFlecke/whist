@@ -1,6 +1,8 @@
 // Computer players behind one interface. A bot chooses from its own View only: its cards, its legal plays and the public table.
 import {
 	evolve,
+	MAX_BID,
+	MIN_BID,
 	makeDeck,
 	sideOf,
 	trickWinner,
@@ -8,11 +10,13 @@ import {
 } from "./engine.js";
 import {
 	type Card,
+	type Command,
 	type Hands,
 	type Match,
 	RANKS,
 	type Seat,
 	type Side,
+	SUITS,
 	type Suit,
 	type View,
 } from "./types.js";
@@ -23,8 +27,61 @@ export type BotLevel =
 export type Bot = {
 	readonly level: BotLevel;
 	readonly label: string;
-	readonly choose: (view: View, rng: () => number) => Card;
+	readonly choose: (view: View, rng: () => number) => Card; // the card to play
+	readonly bid: (view: View, rng: () => number) => number | null; // family rules: tricks to bid, or null to pass
+	readonly suit: (view: View, rng: () => number) => Suit; // family rules: trump, if this seat wins the bid
 };
+
+// Family rules bidding: a rough count of this hand's tricks, plus 2 for the partner.
+const estimateTricks = (cards: readonly Card[]): number => {
+	const count = (test: (c: Card) => boolean) => cards.filter(test).length;
+	const longest = Math.max(
+		...SUITS.map((s) => cards.filter((c) => c.suit === s).length),
+	);
+	return (
+		count((c) => c.rank === 14) +
+		count((c) => c.rank === 13) +
+		Math.max(0, longest - 4) +
+		2
+	);
+};
+
+// Bid the estimate when it beats the current bid. Otherwise pass.
+const heuristicBid = (view: View): number | null => {
+	const high = view.bid?.tricks ?? MIN_BID - 1;
+	const want = Math.min(MAX_BID, estimateTricks(view.you.cards));
+	return want >= MIN_BID && want > high ? want : null;
+};
+
+// Trump is the suit this seat holds the most of.
+const heuristicSuit = (view: View): Suit =>
+	SUITS.reduce((best, s) =>
+		view.you.cards.filter((c) => c.suit === s).length >
+		view.you.cards.filter((c) => c.suit === best).length
+			? s
+			: best,
+	);
+
+// The command a bot makes on its turn, whatever the phase of the hand.
+export function botCommand(
+	match: Match,
+	seat: Seat,
+	bot: Bot,
+	rng: () => number,
+): Command {
+	const hand = match.hand;
+	if (!hand) throw new Error("no hand in progress");
+	const v = viewOf(match, seat);
+	if (hand.phase === "bidding") {
+		const tricks = bot.bid(v, rng);
+		return tricks === null
+			? { type: "pass", seat }
+			: { type: "bid", seat, tricks };
+	}
+	if (hand.phase === "trump")
+		return { type: "chooseTrump", seat, suit: bot.suit(v, rng) };
+	return { type: "playCard", seat, card: bot.choose(v, rng) };
+}
 
 const lowest = (cards: readonly Card[]): Card =>
 	cards.reduce((a, b) => (b.rank < a.rank ? b : a));
@@ -88,11 +145,23 @@ const random: Bot = {
 	level: "random",
 	label: "Random",
 	choose: (view, rng) => pick(view.you.legal, rng),
+	bid(view, rng) {
+		const low = (view.bid?.tricks ?? MIN_BID - 1) + 1;
+		if (low > MAX_BID || rng() < 0.5) return null;
+		return low + Math.floor(rng() * (MAX_BID - low + 1));
+	},
+	suit: (_view, rng) => {
+		const suit = SUITS[Math.floor(rng() * SUITS.length)];
+		if (!suit) throw new Error("no suit");
+		return suit;
+	},
 };
 
 const heuristic: Bot = {
 	level: "heuristic",
 	label: "Heuristic",
+	bid: heuristicBid,
+	suit: heuristicSuit,
 	choose(view, rng) {
 		const { legal } = view.you;
 		const trump = view.trump;
@@ -111,6 +180,8 @@ function tracker(level: BotLevel, label: string, style: LeadStyle): Bot {
 	return {
 		level,
 		label,
+		bid: heuristicBid,
+		suit: heuristicSuit,
 		choose(view, rng) {
 			const { legal } = view.you;
 			const trump = view.trump;
@@ -247,6 +318,8 @@ function rollout(match: Match, rng: () => number): Match {
 const search: Bot = {
 	level: "search",
 	label: "Search",
+	bid: heuristicBid,
+	suit: heuristicSuit,
 	choose(view, rng) {
 		const { legal } = view.you;
 		const trump = view.trump;

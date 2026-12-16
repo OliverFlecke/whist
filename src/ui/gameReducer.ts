@@ -1,6 +1,6 @@
 // Singleplayer state: the engine game plus what the UI needs on top. Pure; rng comes in with the action.
-import { BOTS, type BotPlan, DEFAULT_BOT_PLAN } from "../bots.js";
-import { dispatch, emptyGame, type Game, replay, view } from "../engine.js";
+import { BOTS, type BotPlan, botCommand, DEFAULT_BOT_PLAN } from "../bots.js";
+import { dispatch, emptyGame, type Game, replay } from "../engine.js";
 import { resolveConfig } from "../rules.js";
 import type { Card, Event, PresetName, Seat, Trick } from "../types.js";
 
@@ -85,16 +85,13 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 			const hand = match?.hand;
 			if (!match || !hand || match.winner !== null) return state;
 			if (hand.turn === state.viewer) return state;
-			return runEngine(state, (game) =>
-				dispatch(game, {
-					type: "playCard",
-					seat: hand.turn,
-					card: BOTS[state.bots[hand.turn]].choose(
-						view(match, hand.turn),
-						action.rng,
-					),
-				}),
+			const command = botCommand(
+				match,
+				hand.turn,
+				BOTS[state.bots[hand.turn]],
+				action.rng,
 			);
+			return runEngine(state, (game) => dispatch(game, command, action.rng));
 		}
 		case "nextHand":
 			return runEngine(state, (game) =>
