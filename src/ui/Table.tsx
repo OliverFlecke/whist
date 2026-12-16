@@ -60,7 +60,8 @@ export function Table({
 					isTurn={view.turn === seats.bottom}
 					hand={view.you.cards}
 					legal={view.you.legal}
-					onPlay={onPlay}
+					// Cards are only playable in the play phase; during bidding they stay fully visible.
+					onPlay={view.phase === "play" ? onPlay : undefined}
 				/>
 			</div>
 			<div className={styles.center}>

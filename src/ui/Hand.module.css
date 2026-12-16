@@ -30,6 +30,13 @@
 	transform-origin: bottom center;
 }
 
+/* Wide screens have room for a looser fan; below this the table grid squeezes the score panel and the right seat. */
+@media (min-width: 1440px) {
+	.slot {
+		margin-inline: -0.4rem;
+	}
+}
+
 /* Phone portrait: 13 cards fan into 390px, so each card shows only its left edge (rank and corner) and the viewer's card is the one on top. */
 @media (orientation: portrait) and (max-width: 600px) {
 	.slot {

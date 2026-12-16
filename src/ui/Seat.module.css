@@ -48,10 +48,11 @@
 	margin-left: calc(var(--card-w, 4.5rem) * -0.8);
 }
 
-/* Left and right opponents hold their cards sideways: each back is a landscape card, stacked in a column. */
+/* Left and right opponents hold their cards sideways: each back is a landscape card, stacked in a column. The stripes turn with the card. */
 .seat[data-position="left"] .backs,
 .seat[data-position="right"] .backs {
 	flex-direction: column;
+	--stripe-angle: 135deg;
 }
 
 .seat[data-position="left"] .backs > *,
