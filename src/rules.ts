@@ -39,7 +39,10 @@ export function resolveConfig(
 	name: PresetName = "modern-short",
 	overrides: Partial<Config> = {},
 ): Config {
-	const c: Config = { ...PRESETS[name], ...overrides };
+	return checkConfig({ ...PRESETS[name], ...overrides });
+}
+
+export function checkConfig(c: Config): Config {
 	if (!Number.isInteger(c.target) || c.target < 1)
 		throw new Error("target must be a positive integer");
 	if (!HONOURS.includes(c.honours))

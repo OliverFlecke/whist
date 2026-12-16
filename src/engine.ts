@@ -1,10 +1,22 @@
-// Whist engine: pure state, no I/O. Seats run clockwise; partnerships are seats {0,2} and {1,3}.
-import { resolveConfig } from "./rules.js";
+// Whist engine, event-sourced. No I/O, no mutation.
+//
+//   decide(state, command, rng) → Event      validates a request, emits a fact
+//   evolve(state, event)        → State      folds a fact into a new state
+//   dispatch(game, command)     → Game       both, keeping the event log
+//   replay(events)              → Game       rebuilds state from the log alone
+//
+// Shuffling is the only randomness, and it happens in decide(). The shuffled
+// hands are stored in the handDealt event, so replay never needs an rng.
+
+import { checkConfig } from "./rules.js";
 import type {
 	ActiveHand,
 	Card,
+	Command,
 	Config,
 	Deck,
+	Event,
+	Hands,
 	Match,
 	Play,
 	Rank,
@@ -12,18 +24,35 @@ import type {
 	Side,
 	Suit,
 	Trick,
+	View,
 } from "./types.js";
 import { RANKS, SUITS } from "./types.js";
 
-const SEATS: readonly Seat[] = [0, 1, 2, 3];
-const SIDES: readonly Side[] = [0, 1];
+const SEATS = [0, 1, 2, 3] as const satisfies readonly Seat[];
+const SIDES = [0, 1] as const satisfies readonly Side[];
 const SIDE_OF = [0, 1, 0, 1] as const satisfies readonly Side[];
 const LEFT_OF = [1, 2, 3, 0] as const satisfies readonly Seat[];
-const ROTATION: readonly Suit[] = ["hearts", "clubs", "diamonds", "spades"]; // whist-drive trump order
+// whist-drive trump order: hearts, clubs, diamonds, spades, repeating.
+const rotatedTrump = (handsPlayed: number): Suit => {
+	switch (handsPlayed % 4) {
+		case 0:
+			return "hearts";
+		case 1:
+			return "clubs";
+		case 2:
+			return "diamonds";
+		default:
+			return "spades";
+	}
+};
 const TOP_HONOURS: readonly Rank[] = [14, 13, 12, 11];
 
 export const sideOf = (seat: Seat): Side => SIDE_OF[seat];
 export const leftOf = (seat: Seat): Seat => LEFT_OF[seat];
+
+const sameCard = (a: Card, b: Card): boolean =>
+	a.suit === b.suit && a.rank === b.rank;
+const forSides = <T>(f: (side: Side) => T): [T, T] => [f(0), f(1)];
 
 export function makeDeck(): Deck {
 	return SUITS.flatMap((suit) => RANKS.map((rank) => ({ suit, rank })));
@@ -33,67 +62,49 @@ export function shuffle<T>(
 	items: readonly T[],
 	rng: () => number = Math.random,
 ): T[] {
-	const a = [...items];
-	for (let i = a.length - 1; i > 0; i--) {
-		const j = Math.floor(rng() * (i + 1));
-		[a[i], a[j]] = [a[j]!, a[i]!];
+	const rest = [...items];
+	const out: T[] = [];
+	while (rest.length > 0) {
+		const [next] = rest.splice(Math.floor(rng() * rest.length), 1);
+		if (next !== undefined) out.push(next);
 	}
-	return a;
+	return out;
 }
 
-export function newMatch(
-	config: Config = resolveConfig(),
-	dealer: Seat = 0,
-): Match {
-	return {
-		config,
-		dealer,
-		handsPlayed: 0,
-		points: [0, 0],
-		gameTricks: [0, 0],
-		gamesWon: [0, 0],
-		stakes: [0, 0],
-		winner: null,
-		hand: null,
-	};
-}
-
-// Deal 13 each, one card at a time from the dealer's left; the dealer gets the last card.
-export function deal(
-	match: Match,
-	rng: () => number = Math.random,
-): ActiveHand {
-	if (match.winner !== null) throw new Error("match is over");
-	if (match.hand) throw new Error("hand already in progress");
-	const deck = shuffle(makeDeck(), rng);
-	const hands: ActiveHand["hands"] = [[], [], [], []];
-	let seat = leftOf(match.dealer);
+// Deal one card at a time from the dealer's left; the dealer gets the last card.
+export function dealHands(deck: Deck, dealer: Seat): Hands {
+	const hands: Record<Seat, Card[]> = { 0: [], 1: [], 2: [], 3: [] };
+	let seat = leftOf(dealer);
 	for (const card of deck) {
 		hands[seat].push(card);
 		seat = leftOf(seat);
 	}
-	const turned = deck[deck.length - 1];
+	return hands;
+}
+
+// The last card dealt is turned face up; its suit is trump.
+// "rotate" ignores the card and follows a fixed suit order instead.
+export function chooseTrump(
+	deck: Deck,
+	config: Config,
+	handsPlayed: number,
+): Suit {
+	const turned = deck.at(-1);
 	if (!turned) throw new Error("deck is empty");
-	const trump =
-		match.config.trump === "turned"
-			? turned.suit
-			: ROTATION[match.handsPlayed % 4]!;
-	const honours: [number, number] = [0, 0];
-	for (const seat of SEATS) {
-		honours[sideOf(seat)] += hands[seat].filter(
-			(c) => c.suit === trump && TOP_HONOURS.includes(c.rank),
-		).length;
-	}
-	match.hand = {
-		hands,
-		trump,
-		honours,
-		turn: leftOf(match.dealer),
-		trick: [],
-		tricks: [0, 0],
-		done: false,
-	};
-	return match.hand;
+	return config.trump === "turned" ? turned.suit : rotatedTrump(handsPlayed);
+}
+
+export function countHonours(hands: Hands, trump: Suit): [number, number] {
+	return forSides((side) =>
+		SEATS.filter((seat) => sideOf(seat) === side).reduce<number>(
+			(n, seat) =>
+				n +
+				hands[seat].filter(
+					(c) => c.suit === trump && TOP_HONOURS.includes(c.rank),
+				).length,
+			0,
+		),
+	);
 }
 
 // Follow suit if able; otherwise any card (discard or ruff).
@@ -106,81 +117,247 @@ export function legalPlays(hand: ActiveHand, seat: Seat): readonly Card[] {
 }
 
 export function trickWinner(trick: Trick, trump: Suit): Play {
-	const first = trick[0];
+	const [first, ...rest] = trick;
 	if (!first) throw new Error("empty trick");
 	const led = first.card.suit;
 	const strength = ({ card }: Play) =>
 		(card.suit === trump ? 100 : card.suit === led ? 50 : 0) + card.rank;
-	return trick.reduce(
+	return rest.reduce(
 		(best, p) => (strength(p) > strength(best) ? p : best),
 		first,
 	);
 }
 
-// Plays one card. Taking the 13th trick scores the hand and advances the match.
-export function play(match: Match, seat: Seat, card: Card): Match {
-	const hand = match.hand;
-	if (!hand) throw new Error("no hand in progress");
-	if (seat !== hand.turn) throw new Error(`not seat ${seat}'s turn`);
-	const owned = hand.hands[seat].find(
-		(c) => c.suit === card.suit && c.rank === card.rank,
-	);
-	if (!owned) throw new Error("card not in hand");
-	if (!legalPlays(hand, seat).includes(owned))
-		throw new Error("must follow suit");
-	hand.hands[seat].splice(hand.hands[seat].indexOf(owned), 1);
-	hand.trick.push({ seat, card: owned });
-	hand.turn = leftOf(seat);
-	if (hand.trick.length === 4) {
-		const winner = trickWinner(hand.trick, hand.trump);
-		hand.tricks[sideOf(winner.seat)]++;
-		hand.trick = [];
-		hand.turn = winner.seat;
-		if (hand.hands.every((h) => h.length === 0)) {
-			hand.done = true;
-			endHand(match, hand);
+// ---- decide: check a command against the state, emit the event it causes ----
+
+export function decide(
+	match: Match | null,
+	command: Command,
+	rng: () => number = Math.random,
+): Event {
+	switch (command.type) {
+		case "startMatch": {
+			if (match) throw new Error("match already started");
+			checkConfig(command.config);
+			return {
+				type: "matchStarted",
+				config: command.config,
+				dealer: command.dealer ?? 0,
+			};
+		}
+		case "dealHand": {
+			if (!match) throw new Error("no match");
+			if (match.winner !== null) throw new Error("match is over");
+			if (match.hand && !match.hand.done)
+				throw new Error("hand already in progress");
+			const deck = shuffle(makeDeck(), rng);
+			return {
+				type: "handDealt",
+				hands: dealHands(deck, match.dealer),
+				trump: chooseTrump(deck, match.config, match.handsPlayed),
+			};
+		}
+		case "playCard": {
+			const hand = match?.hand;
+			if (!hand || hand.done) throw new Error("no hand in progress");
+			if (command.seat !== hand.turn)
+				throw new Error(`not seat ${command.seat}'s turn`);
+			const card = hand.hands[command.seat].find((c) =>
+				sameCard(c, command.card),
+			);
+			if (!card) throw new Error("card not in hand");
+			if (!legalPlays(hand, command.seat).includes(card))
+				throw new Error("must follow suit");
+			return { type: "cardPlayed", seat: command.seat, card };
 		}
 	}
-	return match;
+}
+
+// ---- evolve: fold one event into a new state. Never mutates its inputs. ----
+
+export function evolve(match: Match | null, event: Event): Match {
+	switch (event.type) {
+		case "matchStarted":
+			return {
+				config: event.config,
+				dealer: event.dealer,
+				handsPlayed: 0,
+				points: [0, 0],
+				gameTricks: [0, 0],
+				gamesWon: [0, 0],
+				stakes: [0, 0],
+				winner: null,
+				hand: null,
+			};
+		case "handDealt": {
+			if (!match) throw new Error("no match");
+			const hand: ActiveHand = {
+				hands: event.hands,
+				trump: event.trump,
+				honours: countHonours(event.hands, event.trump),
+				turn: leftOf(match.dealer),
+				trick: [],
+				lastTrick: null,
+				tricks: [0, 0],
+				done: false,
+			};
+			return { ...match, hand };
+		}
+		case "cardPlayed": {
+			const hand = match?.hand;
+			if (!match || !hand) throw new Error("no hand in progress");
+			return takeTurn(match, hand, event.seat, event.card);
+		}
+	}
+}
+
+function takeTurn(
+	match: Match,
+	hand: ActiveHand,
+	seat: Seat,
+	card: Card,
+): Match {
+	const hands: Hands = {
+		...hand.hands,
+		[seat]: hand.hands[seat].filter((c) => !sameCard(c, card)),
+	};
+	const trick = [...hand.trick, { seat, card }];
+	if (trick.length < 4) {
+		return {
+			...match,
+			hand: { ...hand, hands, trick, turn: leftOf(seat) },
+		};
+	}
+
+	const winner = trickWinner(trick, hand.trump);
+	const tricks = forSides(
+		(side) => hand.tricks[side] + (sideOf(winner.seat) === side ? 1 : 0),
+	);
+	const done = SEATS.every((s) => hands[s].length === 0);
+	const next: ActiveHand = {
+		...hand,
+		hands,
+		trick: [],
+		lastTrick: trick,
+		tricks,
+		turn: winner.seat,
+		done,
+	};
+	return done ? finishHand(match, next) : { ...match, hand: next };
 }
 
 // First six tricks score nothing; each trick beyond six is an odd trick.
-function endHand(match: Match, hand: ActiveHand): void {
+function finishHand(match: Match, hand: ActiveHand): Match {
 	const { config } = match;
 	const honourValue = (n: number): number => {
 		if (config.honours === "modern") return n >= 4 ? 4 : n === 3 ? 2 : 0;
 		if (config.honours === "british") return n >= 4 ? 2 : n === 3 ? 1 : 0;
 		return 0;
 	};
-	for (const s of SIDES) {
-		const odd = Math.max(0, hand.tricks[s] - 6);
-		match.gameTricks[s] += odd;
-		match.points[s] += odd + honourValue(hand.honours[s]);
-	}
-	match.handsPlayed++;
-	match.dealer = leftOf(match.dealer);
-	match.hand = null;
-	const reached = SIDES.filter((s) => match.points[s] >= config.target);
-	if (reached.length) {
-		endGame(
-			match,
-			reached.reduce((a, b) => (match.points[b] > match.points[a] ? b : a)),
-		);
-	}
+	const odd = forSides((side) => Math.max(0, hand.tricks[side] - 6));
+	const points = forSides(
+		(side) => match.points[side] + odd[side] + honourValue(hand.honours[side]),
+	);
+	const scored: Match = {
+		...match,
+		hand,
+		handsPlayed: match.handsPlayed + 1,
+		dealer: leftOf(match.dealer),
+		gameTricks: forSides((side) => match.gameTricks[side] + odd[side]),
+		points,
+	};
+	const reached = SIDES.filter((side) => points[side] >= config.target);
+	if (reached.length === 0) return scored;
+	const best = reached.reduce((a, b) => (points[b] > points[a] ? b : a));
+	return endGame(scored, best);
 }
 
-function endGame(match: Match, winner: Side): void {
+function endGame(match: Match, winner: Side): Match {
 	const { config } = match;
 	const loser: Side = winner === 0 ? 1 : 0;
-	match.gamesWon[winner]++;
+	const gamesWon = forSides(
+		(side) => match.gamesWon[side] + (side === winner ? 1 : 0),
+	);
+	let stakes = match.stakes;
 	if (config.stakes) {
 		const lt = match.gameTricks[loser];
-		match.stakes[winner] += lt === 0 ? 3 : lt <= 2 ? 2 : 1; // triple / double / single game
+		const gameBonus = lt === 0 ? 3 : lt <= 2 ? 2 : 1; // triple / double / single game
+		const rubber = gamesWon[winner] >= config.gamesToWin;
+		stakes = forSides(
+			(side) =>
+				match.stakes[side] +
+				(side === winner ? gameBonus + (rubber ? 2 : 0) : 0), // rubber bonus
+		);
 	}
-	match.points = [0, 0];
-	match.gameTricks = [0, 0];
-	if (match.gamesWon[winner] >= config.gamesToWin) {
-		match.winner = winner;
-		if (config.stakes) match.stakes[winner] += 2; // rubber bonus
-	}
+	return {
+		...match,
+		gamesWon,
+		stakes,
+		points: [0, 0],
+		gameTricks: [0, 0],
+		winner: gamesWon[winner] >= config.gamesToWin ? winner : null,
+	};
+}
+
+// ---- games: the state plus the log that produced it ----
+
+export type Game = {
+	readonly events: readonly Event[];
+	readonly state: Match | null;
+};
+
+export const emptyGame: Game = { events: [], state: null };
+
+export function dispatch(
+	game: Game,
+	command: Command,
+	rng?: () => number,
+): Game {
+	const event = decide(game.state, command, rng);
+	return {
+		events: [...game.events, event],
+		state: evolve(game.state, event),
+	};
+}
+
+export function replay(events: readonly Event[]): Game {
+	return events.reduce<Game>(
+		(game, event) => ({
+			events: [...game.events, event],
+			state: evolve(game.state, event),
+		}),
+		emptyGame,
+	);
+}
+
+// ---- view: what one seat is allowed to see ----
+
+export function view(match: Match, seat: Seat): View {
+	const hand = match.hand;
+	const turnActive = hand !== null && !hand.done;
+	return {
+		seat,
+		dealer: match.dealer,
+		trump: hand?.trump ?? null,
+		turn: turnActive ? hand.turn : null,
+		handsPlayed: match.handsPlayed,
+		config: match.config,
+		you: {
+			cards: hand?.hands[seat] ?? [],
+			legal: turnActive && hand.turn === seat ? legalPlays(hand, seat) : [],
+		},
+		opponents: SEATS.filter((s) => s !== seat).map((s) => ({
+			seat: s,
+			count: hand?.hands[s].length ?? 0,
+		})),
+		trick: hand?.trick ?? [],
+		lastTrick: hand?.lastTrick ?? null,
+		tricks: hand?.tricks ?? [0, 0],
+		points: match.points,
+		gameTricks: match.gameTricks,
+		gamesWon: match.gamesWon,
+		stakes: match.stakes,
+		winner: match.winner,
+		handOver: !turnActive,
+	};
 }

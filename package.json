@@ -9,7 +9,7 @@
 		"start": "vite preview",
 		"deploy": "cf deploy",
 		"typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.engine.json",
-		"test": "tsc -p tsconfig.engine.json && node --test dist/test/",
+		"test": "vitest run",
 		"lint": "biome check .",
 		"fmt": "biome check --write ."
 	},
@@ -29,6 +29,7 @@
 		"@vitejs/plugin-rsc": "^0.5.41",
 		"cf": "^1.1.0",
 		"typescript": "^7.0.2",
-		"vite": "^8.4.3"
+		"vite": "^8.4.3",
+		"vitest": "^5.1.2"
 	}
 }
