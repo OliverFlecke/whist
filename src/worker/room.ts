@@ -1,6 +1,6 @@
 // Room state: the preset, who holds each seat, and the engine game. No Cloudflare imports, so it runs under plain Vitest. GameRoom persists it.
-import { chooseCard } from "../bot.js";
-import { dispatch, emptyGame, type Game, replay } from "../engine.js";
+import { BOTS, DEFAULT_BOT_LEVEL } from "../bots.js";
+import { dispatch, emptyGame, type Game, replay, view } from "../engine.js";
 import { PRESETS, resolveConfig } from "../rules.js";
 import type { Command, Event, PresetName, Seat } from "../types.js";
 import type { ClientMessage, Lobby } from "./protocol.js";
@@ -218,10 +218,11 @@ export function isBotTurn(room: Room): boolean {
 
 // Plays the bot on turn one card. Null when no bot is on turn, or when the engine refuses the play; the room is unchanged then.
 export function botStep(room: Room, rng: () => number): Room | null {
-	const hand = room.game.state?.hand;
-	if (!hand || !isBotTurn(room)) return null;
+	const match = room.game.state;
+	const hand = match?.hand;
+	if (!match || !hand || !isBotTurn(room)) return null;
 	try {
-		const card = chooseCard(hand, hand.turn, rng);
+		const card = BOTS[DEFAULT_BOT_LEVEL].choose(view(match, hand.turn), rng);
 		return {
 			...room,
 			game: dispatch(room.game, { type: "playCard", seat: hand.turn, card }),

@@ -1,6 +1,6 @@
 // Singleplayer state: the engine game plus what the UI needs on top. Pure; rng comes in with the action.
-import { chooseCard } from "../bot.js";
-import { dispatch, emptyGame, type Game, replay } from "../engine.js";
+import { BOTS, DEFAULT_BOT_LEVEL } from "../bots.js";
+import { dispatch, emptyGame, type Game, replay, view } from "../engine.js";
 import { resolveConfig } from "../rules.js";
 import type { Card, Event, PresetName, Seat, Trick } from "../types.js";
 
@@ -74,7 +74,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 				dispatch(game, {
 					type: "playCard",
 					seat: hand.turn,
-					card: chooseCard(hand, hand.turn, action.rng),
+					card: BOTS[DEFAULT_BOT_LEVEL].choose(
+						view(match, hand.turn),
+						action.rng,
+					),
 				}),
 			);
 		}
