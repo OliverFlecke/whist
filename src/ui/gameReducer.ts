@@ -1,0 +1,85 @@
+// Singleplayer state: the engine game plus what the UI needs on top. Pure; rng comes in with the action.
+import { chooseCard } from "../bot.js";
+import { dispatch, emptyGame, type Game } from "../engine.js";
+import { resolveConfig } from "../rules.js";
+import type { Card, PresetName, Seat, Trick } from "../types.js";
+
+export type GameState = {
+	readonly game: Game;
+	readonly viewer: Seat;
+	readonly shownTrick: Trick | null; // last completed trick, kept until the UI sends resetTrick
+	readonly error: string | null;
+};
+
+export type GameAction =
+	| { type: "start"; preset: PresetName; rng: () => number }
+	| { type: "play"; card: Card }
+	| { type: "botTick"; rng: () => number }
+	| { type: "nextHand"; rng: () => number }
+	| { type: "resetTrick" };
+
+export function initialGameState(): GameState {
+	return { game: emptyGame, viewer: 0, shownTrick: null, error: null };
+}
+
+// Runs one engine step. An engine error becomes state.error and leaves the game untouched.
+function runEngine(state: GameState, step: (game: Game) => Game): GameState {
+	let game: Game;
+	try {
+		game = step(state.game);
+	} catch (e) {
+		return { ...state, error: e instanceof Error ? e.message : String(e) };
+	}
+	// evolve() builds a new lastTrick array only when a trick completes.
+	const before = state.game.state?.lastTrick;
+	const after = game.state?.lastTrick;
+	return {
+		...state,
+		game,
+		error: null,
+		shownTrick: after && after !== before ? after : state.shownTrick,
+	};
+}
+
+export function gameReducer(state: GameState, action: GameAction): GameState {
+	switch (action.type) {
+		case "start":
+			return runEngine({ ...state, shownTrick: null }, () =>
+				dispatch(
+					dispatch(emptyGame, {
+						type: "startMatch",
+						config: resolveConfig(action.preset),
+					}),
+					{ type: "dealHand" },
+					action.rng,
+				),
+			);
+		case "play":
+			return runEngine(state, (game) =>
+				dispatch(game, {
+					type: "playCard",
+					seat: state.viewer,
+					card: action.card,
+				}),
+			);
+		case "botTick": {
+			const match = state.game.state;
+			const hand = match?.hand;
+			if (!match || !hand || match.winner !== null) return state;
+			if (hand.turn === state.viewer) return state;
+			return runEngine(state, (game) =>
+				dispatch(game, {
+					type: "playCard",
+					seat: hand.turn,
+					card: chooseCard(hand, hand.turn, action.rng),
+				}),
+			);
+		}
+		case "nextHand":
+			return runEngine(state, (game) =>
+				dispatch(game, { type: "dealHand" }, action.rng),
+			);
+		case "resetTrick":
+			return { ...state, shownTrick: null };
+	}
+}
