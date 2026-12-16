@@ -123,6 +123,20 @@ export function GameScreen() {
 			/>
 			{/* Mounted only while reviewable, so its open state resets when the next trick starts. */}
 			{canReviewLastTrick(v) && <ReviewTrick view={v} />}
+			{v.winner === null && (
+				<button
+					type="button"
+					className={styles.leave}
+					onClick={() => {
+						if (!window.confirm("Leave this game? Its progress will be lost."))
+							return;
+						setDealing(false);
+						dispatch({ type: "reset" });
+					}}
+				>
+					New game
+				</button>
+			)}
 			<a className={styles.rules} href="/rules">
 				Rules
 			</a>
