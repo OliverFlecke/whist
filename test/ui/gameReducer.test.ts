@@ -115,6 +115,13 @@ describe("gameReducer", () => {
 		expect(cleared.game).toBe(s.game);
 	});
 
+	it("returns to the empty state on reset", () => {
+		const s = started();
+		const reset = gameReducer(s, { type: "reset" });
+		expect(reset).toEqual(initialGameState());
+		expect(reset.game.state).toBeNull();
+	});
+
 	it("deals the next hand once the previous one has ended", () => {
 		const rng = seeded(5);
 		const ended = playUntil(started(rng), rng, handScored);

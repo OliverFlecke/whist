@@ -2,8 +2,10 @@
 
 import { useReducer } from "react";
 import { view } from "../engine.js";
+import type { PresetName } from "../types.js";
 import { gameReducer, initialGameState } from "./gameReducer.js";
 import { HandEnd } from "./HandEnd.js";
+import { NewGame } from "./NewGame.js";
 import { Table } from "./Table.js";
 import { useGameLoop } from "./useGameLoop.js";
 
@@ -16,17 +18,15 @@ export function GameScreen() {
 	);
 	useGameLoop(state, dispatch);
 
-	const startGame = () =>
-		dispatch({ type: "start", preset: "modern-short", rng: Math.random });
+	const startGame = (preset: PresetName) =>
+		dispatch({ type: "start", preset, rng: Math.random });
 	const error = state.error === null ? null : <p role="alert">{state.error}</p>;
 
 	const match = state.game.state;
 	if (match === null) {
 		return (
 			<main>
-				<button type="button" onClick={startGame}>
-					New game
-				</button>
+				<NewGame onStart={startGame} />
 				{error}
 			</main>
 		);
@@ -42,7 +42,7 @@ export function GameScreen() {
 			<HandEnd
 				view={v}
 				onNextHand={() => dispatch({ type: "nextHand", rng: Math.random })}
-				onNewGame={startGame}
+				onNewGame={() => dispatch({ type: "reset" })}
 			/>
 			{error}
 		</>

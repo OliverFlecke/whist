@@ -16,7 +16,8 @@ export type GameAction =
 	| { type: "play"; card: Card }
 	| { type: "botTick"; rng: () => number }
 	| { type: "nextHand"; rng: () => number }
-	| { type: "resetTrick" };
+	| { type: "resetTrick" }
+	| { type: "reset" };
 
 export function initialGameState(): GameState {
 	return { game: emptyGame, viewer: 0, shownTrick: null, error: null };
@@ -81,5 +82,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 			);
 		case "resetTrick":
 			return { ...state, shownTrick: null };
+		case "reset":
+			return initialGameState();
 	}
 }
