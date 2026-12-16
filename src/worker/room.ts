@@ -1,7 +1,8 @@
 // Room state: the preset, who holds each seat, and the engine game. No Cloudflare imports, so it runs under plain Vitest. GameRoom persists it.
 import { dispatch, emptyGame, type Game, replay } from "../engine.js";
 import { PRESETS, resolveConfig } from "../rules.js";
-import type { Event, PresetName } from "../types.js";
+import type { Command, Event, PresetName, Seat } from "../types.js";
+import type { ClientMessage } from "./protocol.js";
 
 export type Slot = {
 	readonly token: string;
@@ -71,3 +72,104 @@ const EVENT_TYPES: readonly Event["type"][] = [
 ];
 const isEvent = (v: unknown): v is Event =>
 	isRecord(v) && EVENT_TYPES.some((type) => type === v.type);
+
+// What a socket carries across hibernation: the token it joined with and the seat it took.
+export type Connection = {
+	readonly token: string | null;
+	readonly seat: Seat | null;
+};
+export const NO_CONNECTION: Connection = { token: null, seat: null };
+
+const SEATS: readonly Seat[] = [0, 1, 2, 3];
+
+// A seat counts only while its slot still holds the connection's token. A seat freed by leave, or taken by someone else, is not this connection's.
+export function seatOf(room: Room, connection: Connection): Seat | null {
+	const { token, seat } = connection;
+	if (token === null || seat === null) return null;
+	return room.players[seat]?.token === token ? seat : null;
+}
+
+export type Outcome =
+	| { readonly room: Room; readonly connection: Connection }
+	| { readonly error: string };
+
+const NOT_SEATED: Outcome = { error: "join the room first" };
+
+// Applies one client intent. Pure: returns the new room and connection, or the error for the sender. On error nothing changes.
+export function applyIntent(
+	room: Room,
+	connection: Connection,
+	intent: ClientMessage,
+	rng: () => number = Math.random,
+): Outcome {
+	const seat = seatOf(room, connection);
+	switch (intent.type) {
+		case "join":
+			return seat === null ? join(room, intent) : { error: "already joined" };
+		case "start":
+			return seat === null || seat !== hostOf(room)
+				? { error: "only the host can start" }
+				: step(room, connection, { type: "dealHand" }, rng);
+		case "next":
+			return seat === null
+				? NOT_SEATED
+				: step(room, connection, { type: "dealHand" }, rng);
+		case "play":
+			return seat === null
+				? NOT_SEATED
+				: step(
+						room,
+						connection,
+						{ type: "playCard", seat, card: intent.card },
+						rng,
+					);
+		case "leave":
+			return seat === null
+				? NOT_SEATED
+				: {
+						room: { ...room, players: withSeat(room.players, seat, null) },
+						connection: { token: connection.token, seat: null },
+					};
+	}
+}
+
+// The host is the seat of the lowest occupied slot.
+const hostOf = (room: Room): Seat | undefined =>
+	SEATS.find((s) => room.players[s]);
+
+function join(
+	room: Room,
+	{ name, token }: Extract<ClientMessage, { type: "join" }>,
+): Outcome {
+	const held = SEATS.find((s) => room.players[s]?.token === token);
+	const seat = held ?? SEATS.find((s) => !room.players[s]);
+	if (seat === undefined) return { error: "room is full" };
+	const slot: Slot = { token, name, isBot: false };
+	return {
+		room: { ...room, players: withSeat(room.players, seat, slot) },
+		connection: { token, seat },
+	};
+}
+
+// The engine throws on a rejected command. Turn that into an error so the caller saves nothing.
+function step(
+	room: Room,
+	connection: Connection,
+	command: Command,
+	rng: () => number,
+): Outcome {
+	try {
+		return {
+			room: { ...room, game: dispatch(room.game, command, rng) },
+			connection,
+		};
+	} catch (err) {
+		return { error: err instanceof Error ? err.message : "invalid move" };
+	}
+}
+
+const withSeat = (
+	players: Room["players"],
+	seat: Seat,
+	slot: Slot | null,
+): Room["players"] => players.map((p, i) => (i === seat ? slot : p));

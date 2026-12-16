@@ -1,12 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { dispatch, legalPlays, view } from "../../src/engine.js";
+import { dispatch, legalPlays, makeDeck, view } from "../../src/engine.js";
 import { PRESETS } from "../../src/rules.js";
-import type { Seat } from "../../src/types.js";
+import type { Card, Seat } from "../../src/types.js";
+import type { ClientMessage } from "../../src/worker/protocol.js";
 import {
+	applyIntent,
+	type Connection,
 	decodeRoom,
 	emptyRoom,
 	encodeRoom,
+	NO_CONNECTION,
+	type Outcome,
 	type Room,
+	seatOf,
 } from "../../src/worker/room.js";
 
 const SEATS: readonly Seat[] = [0, 1, 2, 3];
@@ -97,5 +103,353 @@ describe("encodeRoom and decodeRoom", () => {
 
 	it("rejects stored text that is not an object", () => {
 		expect(() => decodeRoom("[]")).toThrow();
+	});
+});
+
+// Seeded (mulberry32), so every shuffle in these tests repeats exactly.
+function seededRng(seed: number): () => number {
+	let state = seed >>> 0;
+	return () => {
+		state = (state + 0x6d2b79f5) >>> 0;
+		let t = state;
+		t = Math.imul(t ^ (t >>> 15), t | 1);
+		t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+		return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+	};
+}
+
+// Throws on an error outcome so tests can read the new room without narrowing.
+function ok(outcome: Outcome): Extract<Outcome, { room: Room }> {
+	if ("error" in outcome) throw new Error(outcome.error);
+	return outcome;
+}
+
+function errorOf(outcome: Outcome): string {
+	if (!("error" in outcome)) throw new Error("expected an error");
+	return outcome.error;
+}
+
+// Four humans in seats 0–3. Seat n holds token t<n>.
+function fullRoom(): Room {
+	return {
+		...emptyRoom("modern-short"),
+		players: SEATS.map((seat) => ({
+			token: `t${seat}`,
+			name: `P${seat}`,
+			isBot: false,
+		})),
+	};
+}
+
+const connectionOf = (seat: Seat): Connection => ({ token: `t${seat}`, seat });
+
+// Starts the match with the host (seat 0) and returns the room with a hand dealt.
+function startedRoom(rng: () => number): Room {
+	return ok(applyIntent(fullRoom(), connectionOf(0), { type: "start" }, rng))
+		.room;
+}
+
+// Plays every card of the current hand, each seat playing its first legal card.
+function playOutHand(room: Room, rng: () => number): Room {
+	let current = room;
+	while (current.game.state?.hand) {
+		const hand = current.game.state.hand;
+		const card = must(legalPlays(hand, hand.turn)[0]);
+		current = ok(
+			applyIntent(
+				current,
+				connectionOf(hand.turn),
+				{ type: "play", card },
+				rng,
+			),
+		).room;
+	}
+	return current;
+}
+
+describe("seatOf", () => {
+	it("returns the seat while the slot still holds the token", () => {
+		expect(seatOf(fullRoom(), connectionOf(2))).toBe(2);
+	});
+
+	it("returns null once the slot is empty or holds another token", () => {
+		const left = { ...fullRoom(), players: [null, null, null, null] as const };
+		expect(seatOf(left, connectionOf(2))).toBeNull();
+		expect(seatOf(fullRoom(), { token: "t-old", seat: 0 })).toBeNull();
+	});
+
+	it("returns null for a connection that has not joined", () => {
+		expect(seatOf(fullRoom(), NO_CONNECTION)).toBeNull();
+	});
+});
+
+describe("applyIntent: join", () => {
+	it("seats a new token in the first empty seat", () => {
+		const first = ok(
+			applyIntent(emptyRoom("modern-short"), NO_CONNECTION, {
+				type: "join",
+				name: "Ada",
+				token: "t-ada",
+			}),
+		);
+		expect(first.connection).toEqual({ token: "t-ada", seat: 0 });
+		expect(first.room.players).toEqual([
+			{ token: "t-ada", name: "Ada", isBot: false },
+			null,
+			null,
+			null,
+		]);
+
+		const second = ok(
+			applyIntent(first.room, NO_CONNECTION, {
+				type: "join",
+				name: "Bo",
+				token: "t-bo",
+			}),
+		);
+		expect(second.connection).toEqual({ token: "t-bo", seat: 1 });
+	});
+
+	it("gives a token back the seat it already holds", () => {
+		const room: Room = {
+			...emptyRoom("modern-short"),
+			players: [
+				null,
+				{ token: "t-bo", name: "Bo", isBot: false },
+				{ token: "t-ada", name: "Ada", isBot: false },
+				null,
+			],
+		};
+		const back = ok(
+			applyIntent(room, NO_CONNECTION, {
+				type: "join",
+				name: "Ada again",
+				token: "t-ada",
+			}),
+		);
+		expect(back.connection).toEqual({ token: "t-ada", seat: 2 });
+		expect(back.room.players[0]).toBeNull();
+		expect(back.room.players[2]).toEqual({
+			token: "t-ada",
+			name: "Ada again",
+			isBot: false,
+		});
+	});
+
+	it("refuses a new token when all four seats are taken", () => {
+		expect(
+			errorOf(
+				applyIntent(fullRoom(), NO_CONNECTION, {
+					type: "join",
+					name: "Eve",
+					token: "t-eve",
+				}),
+			),
+		).toBe("room is full");
+	});
+
+	it("refuses a join from a socket that already has a seat", () => {
+		expect(
+			errorOf(
+				applyIntent(fullRoom(), connectionOf(0), {
+					type: "join",
+					name: "P0",
+					token: "t0",
+				}),
+			),
+		).toBe("already joined");
+	});
+
+	it("treats a seat taken by another token as no seat, so the socket can join again", () => {
+		const room: Room = {
+			...fullRoom(),
+			players: [
+				{ token: "t0", name: "P0", isBot: false },
+				{ token: "t1", name: "P1", isBot: false },
+				{ token: "t2", name: "P2", isBot: false },
+				null,
+			],
+		};
+		// This socket last held seat 0 as t-old. Seat 0 now belongs to t0, so the socket has no seat.
+		const joined = ok(
+			applyIntent(
+				room,
+				{ token: "t-old", seat: 0 },
+				{
+					type: "join",
+					name: "Old",
+					token: "t-old",
+				},
+			),
+		);
+		expect(joined.connection).toEqual({ token: "t-old", seat: 3 });
+	});
+});
+
+describe("applyIntent: play", () => {
+	it("refuses a play from a seat that is not on turn", () => {
+		const room = startedRoom(seededRng(1));
+		const turn = must(room.game.state?.hand?.turn);
+		const notTurn = ((turn + 2) % 4) as Seat;
+		const card = must(room.game.state?.hand?.hands[notTurn][0]);
+		expect(
+			errorOf(
+				applyIntent(
+					room,
+					connectionOf(notTurn),
+					{ type: "play", card },
+					seededRng(1),
+				),
+			),
+		).toMatch(/turn/);
+	});
+
+	it("applies a legal play", () => {
+		const rng = seededRng(2);
+		const room = startedRoom(rng);
+		const hand = must(room.game.state?.hand);
+		const card = must(legalPlays(hand, hand.turn)[0]);
+		const after = ok(
+			applyIntent(room, connectionOf(hand.turn), { type: "play", card }, rng),
+		).room;
+		const next = must(after.game.state?.hand);
+		expect(next.trick).toEqual([{ seat: hand.turn, card }]);
+		expect(next.turn).toBe((hand.turn + 1) % 4);
+		expect(after.game.events.at(-1)).toEqual({
+			type: "cardPlayed",
+			seat: hand.turn,
+			card,
+		});
+	});
+
+	it("refuses a card not in the hand and leaves the room unchanged", () => {
+		const rng = seededRng(3);
+		const room = startedRoom(rng);
+		const hand = must(room.game.state?.hand);
+		const notHeld = must(
+			makeDeck().find(
+				(c: Card) =>
+					!hand.hands[hand.turn].some(
+						(h) => h.suit === c.suit && h.rank === c.rank,
+					),
+			),
+		);
+		const eventsBefore = room.game.events.length;
+		expect(
+			errorOf(
+				applyIntent(
+					room,
+					connectionOf(hand.turn),
+					{ type: "play", card: notHeld },
+					rng,
+				),
+			),
+		).toBe("card not in hand");
+		expect(room.game.events).toHaveLength(eventsBefore);
+	});
+});
+
+describe("applyIntent: start", () => {
+	it("refuses start from a seat that is not the host", () => {
+		expect(
+			errorOf(applyIntent(fullRoom(), connectionOf(1), { type: "start" })),
+		).toBe("only the host can start");
+	});
+
+	it("refuses start from a socket with no seat", () => {
+		expect(
+			errorOf(applyIntent(fullRoom(), NO_CONNECTION, { type: "start" })),
+		).toBe("only the host can start");
+	});
+
+	it("makes the lowest occupied seat the host", () => {
+		const room: Room = {
+			...emptyRoom("modern-short"),
+			players: [
+				null,
+				{ token: "t1", name: "P1", isBot: false },
+				{ token: "t2", name: "P2", isBot: false },
+				null,
+			],
+		};
+		expect(errorOf(applyIntent(room, connectionOf(2), { type: "start" }))).toBe(
+			"only the host can start",
+		);
+		const started = ok(
+			applyIntent(room, connectionOf(1), { type: "start" }, seededRng(4)),
+		).room;
+		expect(started.game.state?.hand).not.toBeNull();
+	});
+
+	it("lets the host start, dealing a hand to the first seat's left", () => {
+		const started = startedRoom(seededRng(5));
+		const hand = must(started.game.state?.hand);
+		expect(started.game.events.at(-1)?.type).toBe("handDealt");
+		expect(hand.turn).toBe(1);
+		expect(Object.values(hand.hands).map((h) => h.length)).toEqual([
+			13, 13, 13, 13,
+		]);
+	});
+
+	it("refuses start while a hand is in progress", () => {
+		const rng = seededRng(6);
+		const started = startedRoom(rng);
+		expect(
+			errorOf(applyIntent(started, connectionOf(0), { type: "start" }, rng)),
+		).toBe("hand already in progress");
+	});
+});
+
+describe("applyIntent: next", () => {
+	it("refuses next while the hand is still in progress", () => {
+		const rng = seededRng(7);
+		const started = startedRoom(rng);
+		expect(
+			errorOf(applyIntent(started, connectionOf(1), { type: "next" }, rng)),
+		).toBe("hand already in progress");
+	});
+
+	it("deals the next hand once the last one is over", () => {
+		const rng = seededRng(8);
+		const finished = playOutHand(startedRoom(rng), rng);
+		expect(finished.game.state?.hand).toBeNull();
+		const dealt = ok(
+			applyIntent(finished, connectionOf(3), { type: "next" }, rng),
+		).room;
+		expect(dealt.game.state?.hand).not.toBeNull();
+		expect(dealt.game.state?.handsPlayed).toBe(1);
+	});
+});
+
+describe("applyIntent: leave", () => {
+	it("clears the seat and leaves the engine state alone", () => {
+		const room = startedRoom(seededRng(9));
+		const left = ok(applyIntent(room, connectionOf(2), { type: "leave" }));
+		expect(left.room.players[2]).toBeNull();
+		expect(left.room.game).toEqual(room.game);
+		expect(left.connection).toEqual({ token: "t2", seat: null });
+	});
+
+	it("stops a socket that left from acting on the seat", () => {
+		const rng = seededRng(10);
+		const room = startedRoom(rng);
+		const left = ok(applyIntent(room, connectionOf(1), { type: "leave" })).room;
+		const hand = must(left.game.state?.hand);
+		const card = must(hand.hands[1][0]);
+		expect(
+			errorOf(applyIntent(left, connectionOf(1), { type: "play", card }, rng)),
+		).toBe("join the room first");
+	});
+});
+
+describe("applyIntent: no seat", () => {
+	it.each<[string, ClientMessage]>([
+		["play", { type: "play", card: { suit: "spades", rank: 2 } }],
+		["next", { type: "next" }],
+		["leave", { type: "leave" }],
+	])("refuses %s from a socket with no seat", (_, intent) => {
+		expect(errorOf(applyIntent(fullRoom(), NO_CONNECTION, intent))).toBe(
+			"join the room first",
+		);
 	});
 });
