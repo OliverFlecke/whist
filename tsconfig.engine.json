@@ -15,5 +15,5 @@
 		"rootDir": "."
 	},
 	"include": ["src", "test"],
-	"exclude": ["src/ui", "src/worker", "test/ui"]
+	"exclude": ["src/ui", "src/worker", "src/multiplayer/client.ts", "test/ui"]
 }
