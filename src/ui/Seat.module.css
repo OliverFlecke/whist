@@ -16,6 +16,11 @@
 	outline-offset: 2px;
 }
 
+/* The viewer's own cards carry no outline; the "Waiting for" text and the bidding panel show whose turn it is. */
+.seat[data-position="bottom"].turn {
+	outline: none;
+}
+
 .nameplate {
 	display: flex;
 	align-items: center;
