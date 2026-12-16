@@ -17,7 +17,8 @@ import {
 	type View,
 } from "./types.js";
 
-export type BotLevel = "random" | "heuristic" | "tracker" | "search";
+export type BotLevel =
+	"random" | "heuristic" | "tracker" | "search" | "aggressive" | "cautious";
 
 export type Bot = {
 	readonly level: BotLevel;
@@ -89,20 +90,44 @@ const heuristic: Bot = {
 	},
 };
 
+// How a tracker-style bot leads. Following is the same for every style.
+type LeadStyle = { trumpsFirst: boolean; masters: boolean };
+
 // Tracks the cards played this hand. Leads a master card, a card nothing outstanding can beat, before falling back to the heuristic.
-const tracker: Bot = {
-	level: "tracker",
-	label: "Tracker",
-	choose(view, rng) {
-		const { legal } = view.you;
-		const trump = view.trump;
-		if (trump === null) return pick(legal, rng);
-		if (view.trick.length > 0) return follow(view, legal, trump);
-		const masters = legal.filter((c) => isMaster(c, view));
-		const plainMaster = masters.find((c) => c.suit !== trump);
-		return plainMaster ?? masters[0] ?? leadBlind(legal, trump);
-	},
-};
+function tracker(level: BotLevel, label: string, style: LeadStyle): Bot {
+	return {
+		level,
+		label,
+		choose(view, rng) {
+			const { legal } = view.you;
+			const trump = view.trump;
+			if (trump === null) return pick(legal, rng);
+			if (view.trick.length > 0) return follow(view, legal, trump);
+			if (!style.masters) return lowest(legal);
+			const masters = legal.filter((c) => isMaster(c, view));
+			const plainMaster = masters.find((c) => c.suit !== trump);
+			const trumpMaster = masters.find((c) => c.suit === trump);
+			const first = style.trumpsFirst ? trumpMaster : plainMaster;
+			const second = style.trumpsFirst ? plainMaster : trumpMaster;
+			return first ?? second ?? leadBlind(legal, trump);
+		},
+	};
+}
+
+const trackerBot = tracker("tracker", "Tracker", {
+	trumpsFirst: false,
+	masters: true,
+});
+// Draws trumps early with a master trump, so the opponents can't ruff.
+const aggressive = tracker("aggressive", "Aggressive", {
+	trumpsFirst: true,
+	masters: true,
+});
+// Never spends a high card on the lead; leads its lowest card.
+const cautious = tracker("cautious", "Cautious", {
+	trumpsFirst: false,
+	masters: false,
+});
 
 // Samples the hidden hands that fit what this seat has seen, plays each legal card out against them, and keeps the card with the best average tricks margin.
 // shortcut: no void inference, so sampled hands can break the follow-suit rule the opponents actually followed; add void tracking to upgrade.
@@ -196,8 +221,10 @@ const search: Bot = {
 export const BOTS: Record<BotLevel, Bot> = {
 	random,
 	heuristic,
-	tracker,
+	tracker: trackerBot,
 	search,
+	aggressive,
+	cautious,
 };
 
 // The level games use until the player can choose one.

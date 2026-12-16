@@ -32,13 +32,16 @@ function playHand(level: BotLevel, seed: number): Match {
 }
 
 describe("bots", () => {
-	it.each(["random", "heuristic", "tracker"] as const)(
-		"%s plays a full hand with only legal cards",
-		(level) => {
-			const match = playHand(level, 7);
-			expect(match.handsPlayed).toBe(1);
-		},
-	);
+	it.each([
+		"random",
+		"heuristic",
+		"tracker",
+		"aggressive",
+		"cautious",
+	] as const)("%s plays a full hand with only legal cards", (level) => {
+		const match = playHand(level, 7);
+		expect(match.handsPlayed).toBe(1);
+	});
 
 	it("search plays a full hand with only legal cards", () => {
 		// Kept to one hand: each decision runs many sampled rollouts.
@@ -112,6 +115,39 @@ describe("bots", () => {
 			rank: 13,
 		});
 		expect(BOTS.heuristic.choose(v, seeded(1))).toEqual({
+			suit: "diamonds",
+			rank: 4,
+		});
+	});
+
+	it("aggressive leads a master trump before a master plain card", () => {
+		// The A♥ (trump) and A♣ are both played, so the K♥ and K♣ are masters.
+		const legal: Card[] = [
+			{ suit: "hearts", rank: 13 },
+			{ suit: "clubs", rank: 13 },
+		];
+		const played: Card[] = [
+			{ suit: "hearts", rank: 14 },
+			{ suit: "clubs", rank: 14 },
+		];
+		const v = turnView(0, [], legal, played);
+		expect(BOTS.aggressive.choose(v, seeded(1))).toEqual({
+			suit: "hearts",
+			rank: 13,
+		});
+		expect(BOTS.tracker.choose(v, seeded(1))).toEqual({
+			suit: "clubs",
+			rank: 13,
+		});
+	});
+
+	it("cautious leads its lowest card even when it holds a master", () => {
+		const legal: Card[] = [
+			{ suit: "clubs", rank: 13 },
+			{ suit: "diamonds", rank: 4 },
+		];
+		const v = turnView(0, [], legal, [{ suit: "clubs", rank: 14 }]);
+		expect(BOTS.cautious.choose(v, seeded(1))).toEqual({
 			suit: "diamonds",
 			rank: 4,
 		});
