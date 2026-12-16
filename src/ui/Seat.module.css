@@ -1,0 +1,50 @@
+.seat {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	padding: 0.5rem;
+	border-radius: 0.75rem;
+}
+
+.seat[data-position="top"],
+.seat[data-position="bottom"] {
+	flex-direction: column;
+}
+
+.turn {
+	outline: 2px solid #facc15;
+	outline-offset: 2px;
+}
+
+.nameplate {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.avatar {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 2.25rem;
+	height: 2.25rem;
+	border-radius: 50%;
+	background: #334155;
+	color: #f8fafc;
+	font-weight: 700;
+}
+
+.name {
+	color: #f8fafc;
+	font-weight: 600;
+}
+
+.backs {
+	display: flex;
+	gap: 0.25rem;
+}
+
+.seat[data-position="left"] .backs,
+.seat[data-position="right"] .backs {
+	flex-direction: column;
+}
