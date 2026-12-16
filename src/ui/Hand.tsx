@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import type { Card as PlayingCard } from "../types.js";
 import { Card } from "./Card.js";
 import styles from "./Hand.module.css";
+import { sortHand } from "./sortHand.js";
 
 // The fan angle is computed in CSS from --index and --count.
 // With onPlay, each card is a button: only cards in `legal` are enabled.
@@ -16,7 +17,7 @@ export function Hand({
 }) {
 	return (
 		<div className={styles.hand}>
-			{cards.map((card, index) => {
+			{sortHand(cards).map((card, index) => {
 				const isLegal = legal.some(
 					(c) => c.suit === card.suit && c.rank === card.rank,
 				);

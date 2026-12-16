@@ -26,10 +26,11 @@ describe("Hand", () => {
 			{ suit: "spades", rank: 14 },
 		];
 		const html = renderToStaticMarkup(<Hand cards={cards} />);
+		// Displayed by suit (spades, hearts, clubs here), then rank high to low.
 		expect(labels(html)).toEqual([
+			"Ace of spades",
 			"Queen of hearts",
 			"2 of clubs",
-			"Ace of spades",
 		]);
 	});
 
@@ -55,12 +56,13 @@ describe("Hand", () => {
 		const html = renderToStaticMarkup(
 			<Hand cards={cards} legal={legal} onPlay={() => {}} />,
 		);
+		// Displayed order: Ace of spades, Queen of hearts (legal), 2 of clubs.
 		const [first, second, third] = buttons(html);
 		expect(buttons(html)).toHaveLength(3);
-		expect(first).not.toContain("disabled");
-		expect(titleOf(first ?? "")).toBeUndefined();
-		expect(second).toContain("disabled");
-		expect(titleOf(second ?? "")).toBe("You must follow suit");
+		expect(first).toContain("disabled");
+		expect(titleOf(first ?? "")).toBe("You must follow suit");
+		expect(second).not.toContain("disabled");
+		expect(titleOf(second ?? "")).toBeUndefined();
 		expect(third).toContain("disabled");
 		expect(titleOf(third ?? "")).toBe("You must follow suit");
 	});

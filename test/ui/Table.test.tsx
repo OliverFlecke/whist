@@ -5,6 +5,7 @@ import { dispatch, emptyGame, type Game, view } from "../../src/engine.js";
 import { resolveConfig } from "../../src/rules.js";
 import type { PresetName, Seat, View } from "../../src/types.js";
 import { cardName, suitGlyph } from "../../src/ui/cardText.js";
+import { sortHand } from "../../src/ui/sortHand.js";
 import { Table } from "../../src/ui/Table.js";
 
 // Throws instead of asserting: keeps tests free of non-null assertions.
@@ -117,7 +118,7 @@ describe("Table", () => {
 		const v = dealtView(0);
 		const html = renderToStaticMarkup(<Table view={v} />);
 		expect(labels(seatMarkup(html, "bottom"))).toEqual(
-			v.you.cards.map((card) => cardName(card)),
+			sortHand(v.you.cards).map((card) => cardName(card)),
 		);
 		for (const position of ["left", "top", "right"]) {
 			expect(labels(seatMarkup(html, position))).toEqual(
