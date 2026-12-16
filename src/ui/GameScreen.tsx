@@ -3,6 +3,7 @@
 import { useReducer, useState } from "react";
 import { trickWinner, view } from "../engine.js";
 import type { PresetName, Suit } from "../types.js";
+import styles from "./GameScreen.module.css";
 import { gameReducer, initialGameState } from "./gameReducer.js";
 import { HandEnd } from "./HandEnd.js";
 import { LiveRegion } from "./LiveRegion.js";
@@ -60,6 +61,9 @@ export function GameScreen() {
 			/>
 			{/* Mounted only while reviewable, so its open state resets when the next trick starts. */}
 			{canReviewLastTrick(v) && <ReviewTrick view={v} />}
+			<a className={styles.rules} href="/rules">
+				Rules
+			</a>
 			<LiveRegion messages={messages} />
 			{error}
 		</>
