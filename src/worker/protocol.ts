@@ -8,8 +8,12 @@ export type ClientMessage =
 	| { readonly type: "leave" }
 	| { readonly type: "start" };
 
-// Who holds each seat, by name and bot flag only. Sent to every socket, so it must never carry a token.
-export type LobbySeat = { readonly name: string; readonly isBot: boolean };
+// Who holds each seat, by name, bot flag and whether a live socket holds it. Sent to every socket, so it must never carry a token. Bots have no socket, so connected is false for them.
+export type LobbySeat = {
+	readonly name: string;
+	readonly isBot: boolean;
+	readonly connected: boolean;
+};
 export type Lobby = {
 	readonly seats: readonly (LobbySeat | null)[]; // indexed by Seat
 	readonly host: Seat | null;

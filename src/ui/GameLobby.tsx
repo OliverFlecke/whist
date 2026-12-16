@@ -6,6 +6,7 @@ import { connectRoom, type RoomConnection } from "../multiplayer/client.js";
 import {
 	initialMultiplayerState,
 	multiplayerReducer,
+	waitingFor,
 } from "../multiplayer/reducer.js";
 import { getOrCreateToken } from "../multiplayer/token.js";
 import type { Seat } from "../types.js";
@@ -67,8 +68,10 @@ export function GameLobby({ code }: { code: string }) {
 	const alert = error === null ? null : <p role="alert">{error}</p>;
 
 	if (lobby?.started && view) {
+		const waiting = waitingFor(lobby, view.turn);
 		return (
 			<>
+				{waiting !== null && <p role="status">Waiting for {waiting}</p>}
 				<Table
 					view={view}
 					onPlay={(card) => connection.send({ type: "play", card })}

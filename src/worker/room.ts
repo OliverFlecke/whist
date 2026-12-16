@@ -141,12 +141,15 @@ export function applyIntent(
 const hostOf = (room: Room): Seat | undefined =>
 	SEATS.find((s) => room.players[s]);
 
-// What every socket may see before the match starts. Names and bot flags only, never tokens.
-export function lobbyOf(room: Room): Lobby {
+// What every socket may see before the match starts. Names, bot flags and connection only, never tokens. connectedSeats are the seats a live socket holds.
+export function lobbyOf(room: Room, connectedSeats: ReadonlySet<Seat>): Lobby {
 	return {
-		seats: room.players.map((p) =>
-			p === null ? null : { name: p.name, isBot: p.isBot },
-		),
+		seats: SEATS.map((seat) => {
+			const p = room.players[seat];
+			return p
+				? { name: p.name, isBot: p.isBot, connected: connectedSeats.has(seat) }
+				: null;
+		}),
 		host: hostOf(room) ?? null,
 		started: room.game.events.some((e) => e.type === "handDealt"),
 	};

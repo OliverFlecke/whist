@@ -53,6 +53,14 @@ export function multiplayerReducer(
 	}
 }
 
+// The name for the "Waiting for" line: the player on turn, when that player is a human whose socket is gone. Null when no one is on turn (hand over), the turn seat is empty, a bot, or connected.
+export function waitingFor(lobby: Lobby, turn: Seat | null): string | null {
+	if (turn === null) return null;
+	const seat = lobby.seats[turn];
+	if (!seat || seat.isBot || seat.connected) return null;
+	return seat.name || "player";
+}
+
 // Validates a decoded server frame. Only the frame shape is checked: the view's contents are trusted, since the server built them.
 export function parseServerMessage(raw: unknown): ServerMessage | null {
 	if (!isRecord(raw)) return null;
@@ -92,7 +100,10 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
 const HOST_VALUES: readonly unknown[] = [null, 0, 1, 2, 3];
 const isLobbySeat = (v: unknown): boolean =>
 	v === null ||
-	(isRecord(v) && typeof v.name === "string" && typeof v.isBot === "boolean");
+	(isRecord(v) &&
+		typeof v.name === "string" &&
+		typeof v.isBot === "boolean" &&
+		typeof v.connected === "boolean");
 const isLobby = (v: unknown): v is Lobby =>
 	isRecord(v) &&
 	Array.isArray(v.seats) &&

@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { view } from "../engine.js";
-import type { PresetName } from "../types.js";
+import type { PresetName, Seat } from "../types.js";
 import { parseClientFrame, type ServerMessage } from "./protocol.js";
 import {
 	applyIntent,
@@ -70,6 +70,12 @@ export class GameRoom extends DurableObject {
 		await this.scheduleBotTurn(result.room);
 	}
 
+	// A closed socket frees nothing: its seat stays reserved by the slot's token, and a reconnect with that token reclaims it. Only the lobby changes, to show the seat as disconnected.
+	async webSocketClose(ws: WebSocket): Promise<void> {
+		const room = this.loadRoom();
+		if (room) this.broadcastLobby(room, ws);
+	}
+
 	// One bot move per alarm. Each alarm plays a single card, broadcasts it, then schedules the next if a bot is still on turn.
 	async alarm(): Promise<void> {
 		const room = this.loadRoom();
@@ -89,9 +95,14 @@ export class GameRoom extends DurableObject {
 		}
 	}
 
-	private broadcastLobby(room: Room): void {
-		const message: ServerMessage = { type: "lobby", lobby: lobbyOf(room) };
-		for (const socket of this.ctx.getWebSockets()) this.send(socket, message);
+	// leaving is a socket that is closing: it gets no message and holds no seat.
+	private broadcastLobby(room: Room, leaving?: WebSocket): void {
+		const sockets = this.ctx.getWebSockets().filter((s) => s !== leaving);
+		const message: ServerMessage = {
+			type: "lobby",
+			lobby: lobbyOf(room, seatsHeldBy(room, sockets)),
+		};
+		for (const socket of sockets) this.send(socket, message);
 	}
 
 	private broadcastViews(room: Room): void {
@@ -127,3 +138,13 @@ export class GameRoom extends DurableObject {
 // Null attachment means the socket has not joined yet.
 const readConnection = (ws: WebSocket): Connection =>
 	(ws.deserializeAttachment() as Connection | null) ?? NO_CONNECTION;
+
+// The seats that a live socket holds. A socket holds a seat only while its token still matches the slot.
+const seatsHeldBy = (room: Room, sockets: readonly WebSocket[]): Set<Seat> => {
+	const seats = new Set<Seat>();
+	for (const socket of sockets) {
+		const seat = seatOf(room, readConnection(socket));
+		if (seat !== null) seats.add(seat);
+	}
+	return seats;
+};

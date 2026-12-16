@@ -7,16 +7,18 @@ import {
 	nextDelay,
 	parseServerFrame,
 	parseServerMessage,
+	waitingFor,
 } from "../../src/multiplayer/reducer.js";
 import { fixtureView } from "../../src/ui/fixture.js";
+import type { Lobby } from "../../src/worker/protocol.js";
 
 const view = fixtureView();
 const seat2View = { ...fixtureView(), seat: 2 as const };
 const lobby = {
 	seats: [
-		{ name: "Ada", isBot: false },
+		{ name: "Ada", isBot: false, connected: true },
 		null,
-		{ name: "Bot", isBot: true },
+		{ name: "Bot", isBot: true, connected: false },
 		null,
 	],
 	host: 0 as const,
@@ -123,7 +125,20 @@ describe("parseServerMessage", () => {
 			"a lobby seat without isBot",
 			{
 				type: "lobby",
-				lobby: { ...lobby, seats: [{ name: "Ada" }, null, null, null] },
+				lobby: {
+					...lobby,
+					seats: [{ name: "Ada", connected: true }, null, null, null],
+				},
+			},
+		],
+		[
+			"a lobby seat without connected",
+			{
+				type: "lobby",
+				lobby: {
+					...lobby,
+					seats: [{ name: "Ada", isBot: false }, null, null, null],
+				},
 			},
 		],
 		[
@@ -172,5 +187,43 @@ describe("nextDelay", () => {
 		[50, 8000],
 	])("returns the delay for attempt %i as %i ms", (attempt, ms) => {
 		expect(nextDelay(attempt)).toBe(ms);
+	});
+});
+
+describe("waitingFor", () => {
+	const seatedLobby = (seats: Lobby["seats"]): Lobby => ({
+		seats,
+		host: 0,
+		started: true,
+	});
+	const ada = { name: "Ada", isBot: false, connected: false };
+
+	it("returns the name of a disconnected human on turn", () => {
+		const lobby = seatedLobby([ada, null, null, null]);
+		expect(waitingFor(lobby, 0)).toBe("Ada");
+	});
+
+	it("returns null for a connected human on turn", () => {
+		const lobby = seatedLobby([{ ...ada, connected: true }, null, null, null]);
+		expect(waitingFor(lobby, 0)).toBeNull();
+	});
+
+	it("returns null for a bot on turn", () => {
+		const bot = { name: "Bot", isBot: true, connected: false };
+		expect(waitingFor(seatedLobby([null, bot, null, null]), 1)).toBeNull();
+	});
+
+	it("returns null when no one is on turn", () => {
+		expect(waitingFor(seatedLobby([ada, null, null, null]), null)).toBeNull();
+	});
+
+	it("looks only at the seat on turn, not at other disconnected humans", () => {
+		const bo = { name: "Bo", isBot: false, connected: true };
+		expect(waitingFor(seatedLobby([ada, null, bo, null]), 2)).toBeNull();
+	});
+
+	it("uses 'player' when the disconnected human has no name", () => {
+		const lobby = seatedLobby([{ ...ada, name: "" }, null, null, null]);
+		expect(waitingFor(lobby, 0)).toBe("player");
 	});
 });

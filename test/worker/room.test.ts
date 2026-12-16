@@ -608,7 +608,7 @@ describe("applyIntent: no seat", () => {
 });
 
 describe("lobbyOf", () => {
-	it("lists each seat's name and bot flag, and the host as the lowest occupied seat", () => {
+	it("lists each seat's name, bot flag and connection, and the host as the lowest occupied seat", () => {
 		const room: Room = {
 			...emptyRoom("modern-short"),
 			players: [
@@ -618,11 +618,11 @@ describe("lobbyOf", () => {
 				null,
 			],
 		};
-		expect(lobbyOf(room)).toEqual({
+		expect(lobbyOf(room, new Set<Seat>([1]))).toEqual({
 			seats: [
 				null,
-				{ name: "Ada", isBot: false },
-				{ name: "Bot", isBot: true },
+				{ name: "Ada", isBot: false, connected: true },
+				{ name: "Bot", isBot: true, connected: false },
 				null,
 			],
 			host: 1,
@@ -630,8 +630,23 @@ describe("lobbyOf", () => {
 		});
 	});
 
+	it("reports connected per seat from the passed set, so a seat with no socket is disconnected", () => {
+		const room: Room = {
+			...emptyRoom("modern-short"),
+			players: [
+				{ token: "t0", name: "P0", isBot: false },
+				null,
+				{ token: "t2", name: "P2", isBot: false },
+				null,
+			],
+		};
+		const seats = lobbyOf(room, new Set<Seat>([2])).seats;
+		expect(seats[0]).toEqual({ name: "P0", isBot: false, connected: false });
+		expect(seats[2]).toEqual({ name: "P2", isBot: false, connected: true });
+	});
+
 	it("has no host and no seats in an empty room", () => {
-		expect(lobbyOf(emptyRoom("modern-short"))).toEqual({
+		expect(lobbyOf(emptyRoom("modern-short"), new Set())).toEqual({
 			seats: [null, null, null, null],
 			host: null,
 			started: false,
@@ -639,11 +654,11 @@ describe("lobbyOf", () => {
 	});
 
 	it("reports started once a hand has been dealt", () => {
-		expect(lobbyOf(playedRoom()).started).toBe(true);
+		expect(lobbyOf(playedRoom(), new Set()).started).toBe(true);
 	});
 
 	it("never includes a token", () => {
-		const json = JSON.stringify(lobbyOf(playedRoom()));
+		const json = JSON.stringify(lobbyOf(playedRoom(), new Set<Seat>([0, 1])));
 		expect(json).not.toContain("t-ada");
 		expect(json).not.toContain("t-bot");
 		expect(json).not.toContain("token");
