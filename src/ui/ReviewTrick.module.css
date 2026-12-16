@@ -32,3 +32,13 @@
 	margin: 0;
 	font-size: 1.5rem;
 }
+
+/* Phone portrait: the panel renders outside .table, so its cards need the table's phone size here or they cover the hand. Sized to its content, like the hand-end panel. */
+@media (orientation: portrait) and (max-width: 600px) {
+	.panel {
+		--card-h: 4.25rem;
+		--card-w: calc(var(--card-h) * 9 / 13);
+		width: max-content;
+		max-width: calc(100vw - 2rem);
+	}
+}

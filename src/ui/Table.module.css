@@ -62,3 +62,30 @@
 	color: #f8fafc;
 	font-weight: 600;
 }
+
+/* Phone portrait: the table is a single column of rows. Opponents sit side by side, the trick takes the full width in the middle and the score panel goes last. */
+@media (orientation: portrait) and (max-width: 600px) {
+	.table {
+		--card-h: 4.25rem;
+		grid-template-areas:
+			"top top"
+			"left right"
+			"center center"
+			"bottom bottom"
+			"score score";
+		grid-template-columns: 1fr 1fr;
+		grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+	}
+
+	.top,
+	.left,
+	.right,
+	.bottom,
+	.score {
+		justify-self: center;
+	}
+
+	.center {
+		justify-content: center;
+	}
+}

@@ -58,3 +58,22 @@
 	margin-left: 0;
 	margin-top: calc(var(--card-h, 6.5rem) * -0.8);
 }
+
+/* Phone portrait: opponents on the left and right stack like the top seat, so the centre keeps its width. */
+@media (orientation: portrait) and (max-width: 600px) {
+	.seat[data-position="left"],
+	.seat[data-position="right"] {
+		flex-direction: column;
+	}
+
+	.seat[data-position="left"] .backs,
+	.seat[data-position="right"] .backs {
+		flex-direction: row;
+	}
+
+	.seat[data-position="left"] .backs > * + *,
+	.seat[data-position="right"] .backs > * + * {
+		margin-top: 0;
+		margin-left: calc(var(--card-w, 4.5rem) * -0.8);
+	}
+}

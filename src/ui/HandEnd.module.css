@@ -20,6 +20,14 @@
 	font-size: 1.5rem;
 }
 
+/* Phone portrait: at left: 50% a fixed panel shrinks into half the viewport and wraps its text, so size it to the text. */
+@media (orientation: portrait) and (max-width: 600px) {
+	.panel {
+		width: max-content;
+		max-width: calc(100vw - 2rem);
+	}
+}
+
 .scores {
 	margin: 0;
 	padding: 0;

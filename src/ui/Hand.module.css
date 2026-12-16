@@ -29,3 +29,10 @@
 	transform: rotate(calc((var(--index) - (var(--count) - 1) / 2) * 4deg));
 	transform-origin: bottom center;
 }
+
+/* Phone portrait: 13 cards fan into 390px, so each card shows only its left edge (rank and corner) and the viewer's card is the one on top. */
+@media (orientation: portrait) and (max-width: 600px) {
+	.slot {
+		margin-inline: -0.8rem;
+	}
+}
