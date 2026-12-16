@@ -1,0 +1,62 @@
+/* Covers the table so nothing underneath takes a click during the deal. */
+.overlay {
+	--card-h: clamp(4.5rem, 13vh, 6.5rem);
+	--card-w: calc(var(--card-h) * 9 / 13);
+	position: fixed;
+	inset: 0;
+	z-index: 2;
+}
+
+.deck,
+.flight,
+.layer {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: var(--card-w);
+	height: var(--card-h);
+	transform: translate(-50%, -50%);
+}
+
+.layer {
+	top: calc(50% - var(--layer) * 2px);
+	left: calc(50% - var(--layer) * 2px);
+}
+
+.deck > * {
+	width: var(--card-w);
+	height: var(--card-h);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.deck .layer {
+		animation: shuffle 300ms ease-in-out 3;
+	}
+
+	.flight {
+		animation: fly 320ms ease-out both;
+		animation-delay: var(--delay);
+	}
+}
+
+@keyframes shuffle {
+	0%,
+	100% {
+		transform: translate(-50%, -50%);
+	}
+	25% {
+		transform: translate(calc(-50% - 10px), -50%) rotate(-4deg);
+	}
+	75% {
+		transform: translate(calc(-50% + 10px), -50%) rotate(4deg);
+	}
+}
+
+@keyframes fly {
+	from {
+		transform: translate(-50%, -50%);
+	}
+	to {
+		transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy)));
+	}
+}

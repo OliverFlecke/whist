@@ -12,7 +12,8 @@ test("singleplayer plays a full hand and starts the next one", async ({
 	await page.getByRole("button", { name: "Start" }).click();
 
 	const handCards = page.locator('div[data-position="bottom"] button');
-	await expect(handCards.first()).toBeVisible();
+	// The starter spinner and the deal animation run first, so allow longer than the default 5s.
+	await expect(handCards.first()).toBeVisible({ timeout: 15_000 });
 	const cardsDealt = await handCards.count();
 	expect(cardsDealt).toBeGreaterThan(0);
 

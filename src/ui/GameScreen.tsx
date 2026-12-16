@@ -3,6 +3,8 @@
 import { useCallback, useReducer, useState } from "react";
 import { trickWinner, view } from "../engine.js";
 import type { PresetName, Seat, Suit } from "../types.js";
+import { DealAnimation } from "./DealAnimation.js";
+import { hideHands } from "./dealing.js";
 import styles from "./GameScreen.module.css";
 import { gameReducer, initialGameState } from "./gameReducer.js";
 import { HandEnd } from "./HandEnd.js";
@@ -24,7 +26,10 @@ export function GameScreen() {
 		undefined,
 		initialGameState,
 	);
-	useGameLoop(state, dispatch);
+	// The deal animation runs over the table; the bots wait until the cards have landed.
+	const [dealing, setDealing] = useState(false);
+	const finishDealing = useCallback(() => setDealing(false), []);
+	useGameLoop(state, dispatch, dealing);
 
 	// The starter is picked first. With motion allowed, the spinner shows it before the match starts.
 	const [pending, setPending] = useState<{
@@ -50,6 +55,7 @@ export function GameScreen() {
 		if (pending !== null) {
 			startMatch(pending.preset, pending.leader);
 			setPending(null);
+			setDealing(true);
 		}
 	}, [pending, startMatch]);
 	const error = state.error === null ? null : <p role="alert">{state.error}</p>;
@@ -86,10 +92,17 @@ export function GameScreen() {
 	return (
 		<>
 			<Table
-				view={{ ...v, trick: shown ?? v.trick }}
+				view={{ ...(dealing ? hideHands(v) : v), trick: shown ?? v.trick }}
 				winner={winner}
 				onPlay={(card) => dispatch({ type: "play", card })}
 			/>
+			{dealing && (
+				<DealAnimation
+					viewer={state.viewer}
+					dealer={v.dealer}
+					onDone={finishDealing}
+				/>
+			)}
 			<HandEnd
 				view={v}
 				onNextHand={() => dispatch({ type: "nextHand", rng: Math.random })}

@@ -6,8 +6,10 @@ import { nextAutoAction } from "./scheduler.js";
 export function useGameLoop(
 	state: GameState,
 	dispatch: (action: GameAction) => void,
+	paused = false,
 ): void {
 	useEffect(() => {
+		if (paused) return;
 		const auto = nextAutoAction(state);
 		if (!auto) return;
 		const timer = setTimeout(
@@ -20,5 +22,5 @@ export function useGameLoop(
 			auto.delayMs,
 		);
 		return () => clearTimeout(timer);
-	}, [state, dispatch]);
+	}, [state, dispatch, paused]);
 }
