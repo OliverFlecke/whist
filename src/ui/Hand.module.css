@@ -24,6 +24,11 @@
 	cursor: not-allowed;
 }
 
+/* Playable cards rise a little so they stand out from the rest of the hand. */
+.play:enabled {
+	translate: 0 -0.6rem;
+}
+
 .slot {
 	margin-inline: -0.6rem;
 	transform: rotate(calc((var(--index) - (var(--count) - 1) / 2) * 4deg));
