@@ -48,15 +48,22 @@
 	margin-left: calc(var(--card-w, 4.5rem) * -0.8);
 }
 
+/* Left and right opponents hold their cards sideways: each back is a landscape card, stacked in a column. */
 .seat[data-position="left"] .backs,
 .seat[data-position="right"] .backs {
 	flex-direction: column;
 }
 
+.seat[data-position="left"] .backs > *,
+.seat[data-position="right"] .backs > * {
+	width: var(--card-h, 6.5rem);
+	height: var(--card-w, 4.5rem);
+}
+
 .seat[data-position="left"] .backs > * + *,
 .seat[data-position="right"] .backs > * + * {
 	margin-left: 0;
-	margin-top: calc(var(--card-h, 6.5rem) * -0.8);
+	margin-top: calc(var(--card-w, 4.5rem) * -0.8);
 }
 
 /* Phone portrait: opponents on the left and right stack like the top seat, so the centre keeps its width. */
@@ -69,6 +76,12 @@
 	.seat[data-position="left"] .backs,
 	.seat[data-position="right"] .backs {
 		flex-direction: row;
+	}
+
+	.seat[data-position="left"] .backs > *,
+	.seat[data-position="right"] .backs > * {
+		width: var(--card-w, 4.5rem);
+		height: var(--card-h, 6.5rem);
 	}
 
 	.seat[data-position="left"] .backs > * + *,
