@@ -208,7 +208,7 @@ export function evolve(match: Match | null, event: Event): Match {
 				turn: leftOf(match.dealer),
 				trick: [],
 				tricks: [0, 0],
-				played: [],
+				history: [],
 			};
 			return { ...match, hand };
 		}
@@ -255,7 +255,7 @@ function takeTurn(
 			hands,
 			trick: [],
 			tricks,
-			played: [...hand.played, ...trick.map((p) => p.card)],
+			history: [...hand.history, trick],
 			turn: winner.seat,
 		},
 	};
@@ -368,7 +368,7 @@ export function view(match: Match, seat: Seat): View {
 			count: hand?.hands[s].length ?? 0,
 		})),
 		trick: hand?.trick ?? [],
-		played: hand?.played ?? [],
+		history: hand?.history ?? [],
 		lastTrick: match.lastTrick,
 		tricks: hand?.tricks ?? [0, 0],
 		points: match.points,

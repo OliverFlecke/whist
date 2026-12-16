@@ -57,13 +57,26 @@ function follow(view: View, legal: readonly Card[], trump: Suit): Card {
 	return lowest(winners.length > 0 ? winners : legal);
 }
 
+const playedCards = (view: View): Card[] => [
+	...view.history.flatMap((t) => t.map((p) => p.card)),
+	...view.trick.map((p) => p.card),
+];
+
+// A seat is void in a suit once it has played another suit to a trick led in that suit.
+export function knownVoids(view: View): { seat: Seat; suit: Suit }[] {
+	const voids: { seat: Seat; suit: Suit }[] = [];
+	for (const trick of [...view.history, view.trick]) {
+		const led = trick[0]?.card.suit;
+		if (led === undefined) continue;
+		for (const play of trick.slice(1))
+			if (play.card.suit !== led) voids.push({ seat: play.seat, suit: led });
+	}
+	return voids;
+}
+
 // A card is a master when every higher card of its suit has been played or is held by this seat, so nothing can beat it.
 function isMaster(card: Card, view: View): boolean {
-	const known = [
-		...view.played,
-		...view.trick.map((p) => p.card),
-		...view.you.cards,
-	];
+	const known = [...playedCards(view), ...view.you.cards];
 	return RANKS.every(
 		(rank) =>
 			rank <= card.rank ||
@@ -135,22 +148,62 @@ const SAMPLES = 20;
 
 const sameCard = (a: Card, b: Card) => a.suit === b.suit && a.rank === b.rank;
 
-// Deals the unseen cards to the other seats in the counts this seat can see.
-function sampleHands(view: View, rng: () => number): Hands {
-	const known = [
-		...view.played,
-		...view.trick.map((p) => p.card),
-		...view.you.cards,
-	];
+// Deals the unseen cards to the other seats in the counts this seat can see, never giving a seat a suit it is known to be void in.
+// Cards that fit the fewest seats are placed first, so the flexible cards fill what is left.
+const DEAL_ATTEMPTS = 100;
+export function sampleHands(view: View, rng: () => number): Hands {
+	const known = [...playedCards(view), ...view.you.cards];
 	const unseen = makeDeck().filter((c) => !known.some((k) => sameCard(k, c)));
-	for (let i = unseen.length - 1; i > 0; i--) {
-		const j = Math.floor(rng() * (i + 1));
-		[unseen[i], unseen[j]] = [unseen[j] as Card, unseen[i] as Card];
+	const voids = knownVoids(view);
+	const fits = (card: Card, seat: Seat) =>
+		!voids.some((v) => v.seat === seat && v.suit === card.suit);
+	for (let attempt = 0; attempt < DEAL_ATTEMPTS; attempt++) {
+		const hands = dealOnce(view, shuffled(unseen, rng), fits, rng);
+		if (hands) return hands;
 	}
-	const hands: Record<Seat, readonly Card[]> = { 0: [], 1: [], 2: [], 3: [] };
-	hands[view.seat] = view.you.cards;
-	for (const opp of view.opponents)
-		hands[opp.seat] = unseen.splice(0, opp.count);
+	// shortcut: if no deal fits the voids in DEAL_ATTEMPTS tries, falls back to a plain deal. Not expected in practice; a longer search upgrades it.
+	return (
+		dealOnce(view, shuffled(unseen, rng), () => true, rng) ?? emptyHands(view)
+	);
+}
+
+const shuffled = <T>(items: readonly T[], rng: () => number): T[] => {
+	const out = [...items];
+	for (let i = out.length - 1; i > 0; i--) {
+		const j = Math.floor(rng() * (i + 1));
+		[out[i], out[j]] = [out[j] as T, out[i] as T];
+	}
+	return out;
+};
+
+function emptyHands(view: View): Record<Seat, Card[]> {
+	return { 0: [], 1: [], 2: [], 3: [], [view.seat]: [...view.you.cards] };
+}
+
+// One constrained deal, or null when a card has no seat left that can take it.
+function dealOnce(
+	view: View,
+	pool: readonly Card[],
+	fits: (card: Card, seat: Seat) => boolean,
+	rng: () => number,
+): Record<Seat, Card[]> | null {
+	const seats = view.opponents.map((o) => o.seat);
+	const capacity = new Map(view.opponents.map((o) => [o.seat, o.count]));
+	const options = (card: Card) =>
+		seats.filter((seat) => (capacity.get(seat) ?? 0) > 0 && fits(card, seat));
+	const order = [...pool].sort(
+		(a, b) =>
+			seats.filter((s) => fits(a, s)).length -
+			seats.filter((s) => fits(b, s)).length,
+	);
+	const hands = emptyHands(view);
+	for (const card of order) {
+		const choices = options(card);
+		const seat = choices[Math.floor(rng() * choices.length)];
+		if (seat === undefined) return null;
+		hands[seat].push(card);
+		capacity.set(seat, (capacity.get(seat) ?? 0) - 1);
+	}
 	return hands;
 }
 
@@ -172,7 +225,7 @@ function matchFrom(view: View, hands: Hands): Match {
 			turn: view.turn as Seat,
 			trick: view.trick,
 			tricks: view.tricks,
-			played: view.played,
+			history: view.history,
 		},
 	};
 }

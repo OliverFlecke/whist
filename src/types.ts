@@ -40,7 +40,7 @@ export type ActiveHand = {
 	readonly turn: Seat;
 	readonly trick: Trick; // plays in the current trick
 	readonly tricks: readonly [number, number]; // indexed by Side
-	readonly played: readonly Card[]; // cards from completed tricks this hand
+	readonly history: readonly Trick[]; // completed tricks this hand, with the seat that played each card
 };
 
 export type Match = {
@@ -94,7 +94,7 @@ export type View = {
 		readonly count: number;
 	}[];
 	readonly trick: Trick;
-	readonly played: readonly Card[]; // cards from completed tricks this hand
+	readonly history: readonly Trick[]; // completed tricks this hand, with the seat that played each card
 	readonly lastTrick: Trick | null;
 	readonly tricks: readonly [number, number];
 	readonly points: readonly [number, number];

@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { BOTS, type BotLevel } from "../src/bots.js";
+import { BOTS, type BotLevel, knownVoids, sampleHands } from "../src/bots.js";
 import { dispatch, emptyGame, view } from "../src/engine.js";
 import { resolveConfig } from "../src/rules.js";
 import type { Card, Match, Seat, View } from "../src/types.js";
+
+function must<T>(value: T | null | undefined): T {
+	if (value == null) throw new Error("expected a value");
+	return value;
+}
 
 const seeded = (seed: number) => () => {
 	seed = (seed * 16807) % 2147483647;
@@ -56,6 +61,7 @@ describe("bots", () => {
 		legal: Card[],
 		played: Card[] = [],
 	): View {
+		// Each card is its own single-play trick, so no voids are implied.
 		const match = playHand("random", 3);
 		const base = view(match, seat);
 		return {
@@ -63,7 +69,7 @@ describe("bots", () => {
 			trump: "hearts",
 			turn: seat,
 			trick,
-			played,
+			history: played.map((card) => [{ seat: 0 as const, card }]),
 			you: { cards: legal, legal },
 		};
 	}
@@ -151,5 +157,46 @@ describe("bots", () => {
 			suit: "diamonds",
 			rank: 4,
 		});
+	});
+
+	it("finds a void when a seat plays off-suit to a led suit", () => {
+		const v = turnView(
+			3,
+			[
+				{ seat: 0, card: { suit: "hearts", rank: 5 } },
+				{ seat: 1, card: { suit: "spades", rank: 9 } },
+			],
+			[{ suit: "hearts", rank: 2 }],
+		);
+		expect(knownVoids(v)).toEqual([{ seat: 1, suit: "hearts" }]);
+	});
+
+	it("samples hidden hands that respect every known void", () => {
+		// Play part of a real hand so there are plays to infer voids from.
+		const rng = seeded(11);
+		let game = dispatch(emptyGame, {
+			type: "startMatch",
+			config: resolveConfig("modern-short"),
+			dealer: 0,
+		});
+		game = dispatch(game, { type: "dealHand" }, rng);
+		for (let i = 0; i < 20; i++) {
+			const match = must(game.state);
+			const turn = must(match.hand).turn;
+			const card = BOTS.random.choose(view(match, turn), rng);
+			game = dispatch(game, { type: "playCard", seat: turn, card });
+		}
+		const match = must(game.state);
+		const seat = must(match.hand).turn;
+		const v = view(match, seat);
+		const voids = knownVoids(v);
+		expect(voids.length).toBeGreaterThan(0);
+		for (let i = 0; i < 30; i++) {
+			const hands = sampleHands(v, rng);
+			for (const opp of v.opponents)
+				expect(hands[opp.seat]).toHaveLength(opp.count);
+			for (const { seat: s, suit } of voids)
+				expect(hands[s].some((c) => c.suit === suit)).toBe(false);
+		}
 	});
 });
