@@ -22,3 +22,13 @@ describe("Rules", () => {
 		expect(html).toContain("Highest trump wins");
 	});
 });
+
+describe("Rules: family rules", () => {
+	const html = renderToStaticMarkup(<Rules />);
+
+	it("explains the bidding round, trump choice and scoring", () => {
+		expect(html).toContain("Family rules");
+		expect(html).toContain("cannot bid again");
+		expect(html).toContain("bid winner chooses trump");
+	});
+});

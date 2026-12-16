@@ -10,7 +10,8 @@ export function Rules() {
 			<p>
 				Whist is a trick-taking game for four players in two partnerships.
 				Partners sit opposite each other. Every player is dealt 13 cards from a
-				52-card deck, and there is no bidding.
+				52-card deck. Most modes have no bidding; family rules add one,
+				described below.
 			</p>
 
 			<h2>Cards and ranking</h2>
@@ -22,7 +23,7 @@ export function Rules() {
 			<h2>Trump</h2>
 			<p>
 				The last card dealt is turned face up. Its suit is trump for the whole
-				hand.
+				hand. In family rules, the bid winner chooses trump instead.
 			</p>
 
 			<h2>Playing a trick</h2>
@@ -54,6 +55,30 @@ export function Rules() {
 				Honours are the trump Ace, King, Queen and Jack. A side that holds them
 				adds points on top of its odd tricks. The mode details below list the
 				honours rule for each mode.
+			</p>
+
+			<h2>Family rules</h2>
+			<p>
+				Family rules add a bidding round before each hand. Starting with the
+				player on the dealer's left, each player either raises the bid or
+				passes. A bid is a number of tricks from 7 to 13, and it must beat the
+				current bid. A player who passes cannot bid again in that hand.
+			</p>
+			<p>
+				When everyone but one has passed, that player wins the bid. If no one
+				bid, the last player wins at the minimum of 7. The bid winner then
+				chooses trump.
+			</p>
+			<p>
+				A side that makes its bid scores 2 points for each trick above six, so 7
+				scores 2 and 8 scores 4. It also scores 1 point for each trick won
+				beyond the bid. A side that fails scores the other side's bid points,
+				plus 1 point for each trick it fell short of the bid.
+			</p>
+			<p>
+				Family games have no target. Points carry over between hands until the
+				game is ended, and the side with more points wins. Scores must differ to
+				end the game.
 			</p>
 
 			<h2>Winning</h2>
@@ -91,9 +116,10 @@ export function Rules() {
 						<h3>{PRESET_LABELS[name]}</h3>
 						<p>{presetSummary(name)}</p>
 						<p className={styles.detail}>
-							Target {PRESETS[name].target} · Honours:{" "}
-							{honoursText(PRESETS[name].honours)} · Games to win:{" "}
-							{PRESETS[name].gamesToWin}
+							{PRESETS[name].target === null
+								? "No target, ended by hand"
+								: `Target ${PRESETS[name].target} · Games to win: ${PRESETS[name].gamesToWin}`}{" "}
+							· Honours: {honoursText(PRESETS[name].honours)}
 						</p>
 					</li>
 				))}
@@ -102,8 +128,8 @@ export function Rules() {
 			<h2>Not in this game</h2>
 			<p>
 				Stakes scoring, where games are paid for in money, is not offered by any
-				mode. In every mode, trump is the turned card. The dealer passes to the
-				left after each hand.
+				mode. Except in family rules, trump is the turned card. The dealer
+				passes to the left after each hand.
 			</p>
 
 			<p>
