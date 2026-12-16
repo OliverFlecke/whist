@@ -16,4 +16,9 @@ describe("Rules", () => {
 			expect(html).toContain(presetSummary(name));
 		}
 	});
+
+	it("shows worked examples as expandable details", () => {
+		expect(html).toContain("<details");
+		expect(html).toContain("Highest trump wins");
+	});
 });

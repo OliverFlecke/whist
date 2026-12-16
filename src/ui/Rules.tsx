@@ -64,6 +64,23 @@ export function Rules() {
 				match.
 			</p>
 
+			<h2>Examples</h2>
+			<p>Open an example to see the cards and why they play out that way.</p>
+			{EXAMPLES.map((example) => (
+				<details key={example.title} className={styles.example}>
+					<summary>{example.title}</summary>
+					<p>{example.setup}</p>
+					<ol className={styles.plays}>
+						{example.plays.map(([who, card]) => (
+							<li key={who}>
+								<span>{who}</span> <strong>{card}</strong>
+							</li>
+						))}
+					</ol>
+					<p>{example.result}</p>
+				</details>
+			))}
+
 			<h2>Game modes</h2>
 			<p>
 				Choose a mode when you start a game. Modern short whist is the default.
@@ -102,3 +119,72 @@ const honoursText = (honours: "none" | "modern" | "british"): string =>
 		: honours === "modern"
 			? "modern (3 honours = 2 points, 4 = 4 points)"
 			: "British (3 honours = 1 point, 4 = 2 points)";
+
+// Worked examples. Cards are written rank then suit: 8♦ is the eight of diamonds.
+const EXAMPLES: {
+	title: string;
+	setup: string;
+	plays: [string, string][];
+	result: string;
+}[] = [
+	{
+		title: "Following suit",
+		setup: "Trump is hearts. Diamonds are led.",
+		plays: [
+			["Leads", "8♦"],
+			["Next, no diamonds, so discards", "2♣"],
+			["Follows with a diamond", "7♦"],
+			["Last, no diamonds, so discards", "K♠"],
+		],
+		result:
+			"The 8♦ wins. Only cards of the led suit can beat it when no trump is played. The discards 2♣ and K♠ never win a trick.",
+	},
+	{
+		title: "Ruffing: a low trump beats a high card of the led suit",
+		setup: "Trump is hearts. Clubs are led.",
+		plays: [
+			["Leads", "10♣"],
+			["Follows with a club", "Q♣"],
+			["Has no clubs, so ruffs with a trump", "2♥"],
+			["Follows with a club", "7♣"],
+		],
+		result:
+			"The 2♥ wins. Any trump beats every card of the led suit, even the Q♣ that is higher than the 10♣ that was led.",
+	},
+	{
+		title: "Highest trump wins",
+		setup: "Trump is hearts. Spades are led.",
+		plays: [
+			["Leads", "A♠"],
+			["Has no spades, so ruffs", "4♥"],
+			["Follows with a spade", "9♠"],
+			["Has no spades, so ruffs with a higher trump", "K♥"],
+		],
+		result:
+			"The K♥ wins. Once trumps are played, the highest trump takes the trick, even though the A♠ is the highest spade.",
+	},
+	{
+		title: "Honours in modern short whist",
+		setup:
+			"Trump is spades. Your side holds A♠ and K♠, and your partner holds Q♠ and 4♦.",
+		plays: [],
+		result:
+			"Three trump honours held by one side score 2 points. Two honours score nothing, and four honours score 4 points. Honours are counted across both partners.",
+	},
+	{
+		title: "Honours in British short whist",
+		setup:
+			"Trump is spades. One side holds all four trump honours, A♠ K♠ Q♠ J♠.",
+		plays: [],
+		result:
+			"British honours score 2 points for four honours and 1 point for three. The same four honours score 4 points in modern short whist.",
+	},
+	{
+		title: "Scoring a hand",
+		setup:
+			"Your side wins 9 tricks in one hand and the other side wins 4. Neither side holds honours.",
+		plays: [],
+		result:
+			"Your side scores 3 points for the 3 tricks beyond six. The other side scores nothing. Points carry over between hands until a side reaches the target.",
+	},
+];
