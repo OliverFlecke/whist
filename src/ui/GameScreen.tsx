@@ -4,6 +4,7 @@ import { useCallback, useEffect, useReducer, useState } from "react";
 import type { BotPlan } from "../bots.js";
 import { trickWinner, view } from "../engine.js";
 import type { PresetName, Seat, Suit } from "../types.js";
+import { Bidding } from "./Bidding.js";
 import { DealAnimation } from "./DealAnimation.js";
 import { hideHands } from "./dealing.js";
 import styles from "./GameScreen.module.css";
@@ -120,10 +121,24 @@ export function GameScreen() {
 					onDone={finishDealing}
 				/>
 			)}
+			<Bidding
+				view={v}
+				onBid={(tricks) => dispatch({ type: "bid", tricks })}
+				onPass={() => dispatch({ type: "pass" })}
+				onTrump={(suit) => dispatch({ type: "chooseTrump", suit })}
+			/>
 			<HandEnd
 				view={v}
 				onNextHand={() => dispatch({ type: "nextHand", rng: Math.random })}
 				onNewGame={() => dispatch({ type: "reset" })}
+				// Family rules have no target: the game can end by hand, but not on a tie.
+				onEndGame={
+					match !== null &&
+					match.config.target === null &&
+					match.points[0] !== match.points[1]
+						? () => dispatch({ type: "endGame" })
+						: undefined
+				}
 			/>
 			{/* Mounted only while reviewable, so its open state resets when the next trick starts. */}
 			{canReviewLastTrick(v) && <ReviewTrick view={v} />}

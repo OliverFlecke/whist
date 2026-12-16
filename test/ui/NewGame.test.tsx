@@ -9,14 +9,15 @@ const PRESETS: readonly PresetName[] = [
 	"american-short",
 	"british-short",
 	"modern-short",
+	"family",
 ];
 
 const html = renderToStaticMarkup(<NewGame onStart={() => {}} />);
 
 describe("NewGame", () => {
 	it("renders one radio input per preset in a shared preset group", () => {
-		expect(html.match(/type="radio"/g)).toHaveLength(4);
-		expect(html.match(/name="preset"/g)).toHaveLength(4);
+		expect(html.match(/type="radio"/g)).toHaveLength(PRESETS.length);
+		expect(html.match(/name="preset"/g)).toHaveLength(PRESETS.length);
 		for (const name of PRESETS) {
 			expect(html).toContain(`value="${name}"`);
 		}

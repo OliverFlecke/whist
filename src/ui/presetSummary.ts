@@ -20,8 +20,8 @@ export const PRESET_NAMES: readonly PresetName[] = [
 	"american-short",
 	"british-short",
 	"modern-short",
+	"family",
 ];
-// family is not offered yet; it joins the picker once the bidding UI is in.
 
 export const PRESET_LABELS: Record<PresetName, string> = {
 	long: "Long whist",

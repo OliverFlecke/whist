@@ -11,10 +11,12 @@ export function HandEnd({
 	view,
 	onNextHand,
 	onNewGame,
+	onEndGame,
 }: {
 	view: View;
 	onNextHand: () => void;
 	onNewGame: () => void;
+	onEndGame?: () => void; // family rules only: ends the game with the current scores
 }) {
 	const yourSide = sideOf(view.seat);
 	if (view.winner !== null) {
@@ -42,6 +44,11 @@ export function HandEnd({
 				))}
 			</ul>
 			<Button onClick={onNextHand}>Next hand</Button>
+			{onEndGame && (
+				<Button variant="secondary" onClick={onEndGame}>
+					End game
+				</Button>
+			)}
 		</section>
 	);
 }

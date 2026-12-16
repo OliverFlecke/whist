@@ -2,7 +2,7 @@
 import { BOTS, type BotPlan, botCommand, DEFAULT_BOT_PLAN } from "../bots.js";
 import { dispatch, emptyGame, type Game, replay } from "../engine.js";
 import { resolveConfig } from "../rules.js";
-import type { Card, Event, PresetName, Seat, Trick } from "../types.js";
+import type { Card, Event, PresetName, Seat, Suit, Trick } from "../types.js";
 
 export type GameState = {
 	readonly game: Game;
@@ -21,6 +21,10 @@ export type GameAction =
 			bots?: BotPlan;
 	  }
 	| { type: "play"; card: Card }
+	| { type: "bid"; tricks: number }
+	| { type: "pass" }
+	| { type: "chooseTrump"; suit: Suit }
+	| { type: "endGame" }
 	| { type: "botTick"; rng: () => number }
 	| { type: "nextHand"; rng: () => number }
 	| { type: "resetTrick" }
@@ -80,6 +84,28 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 					card: action.card,
 				}),
 			);
+		case "bid":
+			return runEngine(state, (game) =>
+				dispatch(game, {
+					type: "bid",
+					seat: state.viewer,
+					tricks: action.tricks,
+				}),
+			);
+		case "pass":
+			return runEngine(state, (game) =>
+				dispatch(game, { type: "pass", seat: state.viewer }),
+			);
+		case "chooseTrump":
+			return runEngine(state, (game) =>
+				dispatch(game, {
+					type: "chooseTrump",
+					seat: state.viewer,
+					suit: action.suit,
+				}),
+			);
+		case "endGame":
+			return runEngine(state, (game) => dispatch(game, { type: "endGame" }));
 		case "botTick": {
 			const match = state.game.state;
 			const hand = match?.hand;
