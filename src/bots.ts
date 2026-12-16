@@ -1,8 +1,23 @@
 // Computer players behind one interface. A bot chooses from its own View only: its cards, its legal plays and the public table.
-import { trickWinner } from "./engine.js";
-import { type Card, RANKS, type Seat, type Suit, type View } from "./types.js";
+import {
+	evolve,
+	makeDeck,
+	sideOf,
+	trickWinner,
+	view as viewOf,
+} from "./engine.js";
+import {
+	type Card,
+	type Hands,
+	type Match,
+	RANKS,
+	type Seat,
+	type Side,
+	type Suit,
+	type View,
+} from "./types.js";
 
-export type BotLevel = "random" | "heuristic" | "tracker";
+export type BotLevel = "random" | "heuristic" | "tracker" | "search";
 
 export type Bot = {
 	readonly level: BotLevel;
@@ -89,7 +104,101 @@ const tracker: Bot = {
 	},
 };
 
-export const BOTS: Record<BotLevel, Bot> = { random, heuristic, tracker };
+// Samples the hidden hands that fit what this seat has seen, plays each legal card out against them, and keeps the card with the best average tricks margin.
+// shortcut: no void inference, so sampled hands can break the follow-suit rule the opponents actually followed; add void tracking to upgrade.
+const SAMPLES = 20;
+
+const sameCard = (a: Card, b: Card) => a.suit === b.suit && a.rank === b.rank;
+
+// Deals the unseen cards to the other seats in the counts this seat can see.
+function sampleHands(view: View, rng: () => number): Hands {
+	const known = [
+		...view.played,
+		...view.trick.map((p) => p.card),
+		...view.you.cards,
+	];
+	const unseen = makeDeck().filter((c) => !known.some((k) => sameCard(k, c)));
+	for (let i = unseen.length - 1; i > 0; i--) {
+		const j = Math.floor(rng() * (i + 1));
+		[unseen[i], unseen[j]] = [unseen[j] as Card, unseen[i] as Card];
+	}
+	const hands: Record<Seat, readonly Card[]> = { 0: [], 1: [], 2: [], 3: [] };
+	hands[view.seat] = view.you.cards;
+	for (const opp of view.opponents)
+		hands[opp.seat] = unseen.splice(0, opp.count);
+	return hands;
+}
+
+function matchFrom(view: View, hands: Hands): Match {
+	return {
+		config: view.config,
+		dealer: view.dealer,
+		handsPlayed: view.handsPlayed,
+		points: view.points,
+		gameTricks: view.gameTricks,
+		gamesWon: view.gamesWon,
+		stakes: view.stakes,
+		winner: null,
+		lastTrick: view.lastTrick,
+		hand: {
+			hands,
+			trump: view.trump as Suit,
+			honours: [0, 0],
+			turn: view.turn as Seat,
+			trick: view.trick,
+			tricks: view.tricks,
+			played: view.played,
+		},
+	};
+}
+
+// Plays the rest of the hand with the heuristic for every seat.
+function rollout(match: Match, rng: () => number): Match {
+	let m = match;
+	while (m.hand && m.hand.hands[m.hand.turn].length > 0) {
+		const turn = m.hand.turn;
+		const card = heuristic.choose(viewOf(m, turn), rng);
+		m = evolve(m, { type: "cardPlayed", seat: turn, card });
+	}
+	return m;
+}
+
+const search: Bot = {
+	level: "search",
+	label: "Search",
+	choose(view, rng) {
+		const { legal } = view.you;
+		const trump = view.trump;
+		if (trump === null || legal.length === 1) return pick(legal, rng);
+		const side: Side = sideOf(view.seat);
+		let best = legal[0] as Card;
+		let bestScore = -Infinity;
+		for (const card of legal) {
+			let total = 0;
+			for (let i = 0; i < SAMPLES; i++) {
+				const start = evolve(matchFrom(view, sampleHands(view, rng)), {
+					type: "cardPlayed",
+					seat: view.seat,
+					card,
+				});
+				const end = rollout(start, rng).hand;
+				if (end) total += end.tricks[side] - end.tricks[side === 0 ? 1 : 0];
+			}
+			if (total > bestScore) {
+				bestScore = total;
+				best = card;
+			}
+		}
+		return best;
+	},
+};
+
+export const BOTS: Record<BotLevel, Bot> = {
+	random,
+	heuristic,
+	tracker,
+	search,
+};
 
 // The level games use until the player can choose one.
 export const DEFAULT_BOT_LEVEL: BotLevel = "heuristic";

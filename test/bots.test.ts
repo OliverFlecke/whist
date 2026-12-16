@@ -40,6 +40,12 @@ describe("bots", () => {
 		},
 	);
 
+	it("search plays a full hand with only legal cards", () => {
+		// Kept to one hand: each decision runs many sampled rollouts.
+		const match = playHand("search", 7);
+		expect(match.handsPlayed).toBe(1);
+	});
+
 	// Builds a view for one bot's turn from a real deal, replacing the table.
 	function turnView(
 		seat: Seat,
