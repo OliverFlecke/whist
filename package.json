@@ -8,7 +8,7 @@
 		"build": "vite build",
 		"start": "vite preview",
 		"deploy": "cf deploy",
-		"typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.engine.json",
+		"typecheck": "cf workers types && tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.engine.json",
 		"test": "vitest run",
 		"lint": "biome check .",
 		"fmt": "biome check --write ."

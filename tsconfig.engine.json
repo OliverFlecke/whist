@@ -15,5 +15,5 @@
 		"rootDir": "."
 	},
 	"include": ["src", "test"],
-	"exclude": ["src/ui", "test/ui"]
+	"exclude": ["src/ui", "src/worker", "test/ui"]
 }
