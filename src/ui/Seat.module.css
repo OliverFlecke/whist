@@ -39,32 +39,46 @@
 	font-weight: 600;
 }
 
-/* Opponents' cards overlap so 13 backs fit in the table; each later back covers all but a strip of the previous one. */
+/* Opponents' cards form a fan that opens toward the centre. Each slot takes its footprint from its position. */
 .backs {
 	display: flex;
 }
 
-.backs > * + * {
-	margin-left: calc(var(--card-w, 4.5rem) * -0.8);
+.slot {
+	flex: none;
+	width: var(--card-w, 4.5rem);
+	height: var(--card-h, 6.5rem);
+	transform: rotate(calc((var(--index) - (var(--count) - 1) / 2) * 2deg));
 }
 
-/* Left and right opponents hold their cards sideways: each back is a landscape card, stacked in a column. The stripes turn with the card. */
+.slot + .slot {
+	margin-left: calc(var(--card-w, 4.5rem) * -0.7);
+}
+
+/* Left and right: each card lies sideways in a vertical column. The slot is landscape, and the card is turned inside it. */
 .seat[data-position="left"] .backs,
 .seat[data-position="right"] .backs {
 	flex-direction: column;
-	--stripe-angle: 135deg;
 }
 
-.seat[data-position="left"] .backs > *,
-.seat[data-position="right"] .backs > * {
+.seat[data-position="left"] .slot,
+.seat[data-position="right"] .slot {
 	width: var(--card-h, 6.5rem);
 	height: var(--card-w, 4.5rem);
 }
 
-.seat[data-position="left"] .backs > * + *,
-.seat[data-position="right"] .backs > * + * {
+.seat[data-position="left"] .slot > *,
+.seat[data-position="right"] .slot > * {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	transform: translate(-50%, -50%) rotate(90deg);
+}
+
+.seat[data-position="left"] .slot + .slot,
+.seat[data-position="right"] .slot + .slot {
 	margin-left: 0;
-	margin-top: calc(var(--card-w, 4.5rem) * -0.8);
+	margin-top: calc(var(--card-w, 4.5rem) * -0.7);
 }
 
 /* Phone portrait: opponents on the left and right stack like the top seat, so the centre keeps its width. */
@@ -74,19 +88,29 @@
 		flex-direction: column;
 	}
 
+	.slot + .slot {
+		margin-left: calc(var(--card-w, 4.5rem) * -0.8);
+	}
+
 	.seat[data-position="left"] .backs,
 	.seat[data-position="right"] .backs {
 		flex-direction: row;
 	}
 
-	.seat[data-position="left"] .backs > *,
-	.seat[data-position="right"] .backs > * {
+	.seat[data-position="left"] .slot,
+	.seat[data-position="right"] .slot {
 		width: var(--card-w, 4.5rem);
 		height: var(--card-h, 6.5rem);
 	}
 
-	.seat[data-position="left"] .backs > * + *,
-	.seat[data-position="right"] .backs > * + * {
+	.seat[data-position="left"] .slot > *,
+	.seat[data-position="right"] .slot > * {
+		position: static;
+		transform: none;
+	}
+
+	.seat[data-position="left"] .slot + .slot,
+	.seat[data-position="right"] .slot + .slot {
 		margin-top: 0;
 		margin-left: calc(var(--card-w, 4.5rem) * -0.8);
 	}

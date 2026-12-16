@@ -32,9 +32,5 @@
 
 .back {
 	border-color: #1e3a8a;
-	background: repeating-linear-gradient(
-		var(--stripe-angle, 45deg),
-		#1e3a8a 0 6px,
-		#1d4ed8 6px 12px
-	);
+	background: repeating-linear-gradient(45deg, #1e3a8a 0 6px, #1d4ed8 6px 12px);
 }
